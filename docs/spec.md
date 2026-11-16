@@ -91,24 +91,24 @@ Each slice is sized for one agent session, built by a Claude session in its own 
 
 | # | Slice | Depends on | Milestone |
 |---|---|---|---|
-| S0 | **Daily pair recorder**: script recording today's (`gameId`, tl, br); starts the runbook | — | 0 (today) |
-| S1 | **Linxicon adapter + smoke test**: server-fn discovery, seroval decoder, httpx, jars, rate limit, idempotent retry, recorded HTTP fixtures, §3 smoke checks | — | 1 |
-| S2 | **Environment + Trace**: Observation, local top-5 pruning/evictions, budget, JSONL Trace + manifest, `FakeEnvironment` from fixtures | S1 types / fixtures | 1 |
-| S3 | **CLI relay + `run-daily`**: parallel agents, global rate limit, `--human-done`, incidents/resume, TOML config, spend guard + ledger, `--dry-run` on the Fake (integration test); runbook Daily section | S2 | 1 |
-| S4 | **Turn loop core**: OpenRouter client, rules card + state prompt, Anchor Pair, filtering, generators (a), (b) | S2 interface (on Fake) | 1 |
-| S5 | **Jev + V**: Jev client, isotonic calibration map, V/τ selection + regeneration, generators (c), (J) | S4 | 1 |
-| S6 | **Knowledge Base**: store, lookups, switches, prompt KB block, date filter | S4 (prompt hook) | 1 |
-| S6b | **Trial runner**: `run-trial`, Trial Agent TOML, KB none/ro/fork, Demo-eval refusal, audit flags + register, trial spend cap; runbook trial section | S3, S6 | 1 |
-| S7 | **Pilot**: 5 Demo Games with (c)-off and (J)-off via `run-trial`. **Gate: must pass before any agent plays a Daily.** | S1 smoke, S5, S6b | 1 |
-| S8 | **Demo-train → Checkpoint 25**: record/replay Demo-train Set, Warm-up Checkpoints | S6, S7 | 1 |
+| [S0](https://github.com/cgi-joe/linxicon_agent/issues/13) | **Daily pair recorder**: script recording today's (`gameId`, tl, br); starts the runbook | — | 0 (today) |
+| [S1](https://github.com/cgi-joe/linxicon_agent/issues/14) | **Linxicon adapter + smoke test**: server-fn discovery, seroval decoder, httpx, jars, rate limit, idempotent retry, recorded HTTP fixtures, §3 smoke checks | — | 1 |
+| [S2](https://github.com/cgi-joe/linxicon_agent/issues/15) | **Environment + Trace**: Observation, local top-5 pruning/evictions, budget, JSONL Trace + manifest, `FakeEnvironment` from fixtures | S1 types / fixtures | 1 |
+| [S3](https://github.com/cgi-joe/linxicon_agent/issues/16) | **CLI relay + `run-daily`**: parallel agents, global rate limit, `--human-done`, incidents/resume, TOML config, spend guard + ledger, `--dry-run` on the Fake (integration test); runbook Daily section | S2 | 1 |
+| [S4](https://github.com/cgi-joe/linxicon_agent/issues/17) | **Turn loop core**: OpenRouter client, rules card + state prompt, Anchor Pair, filtering, generators (a), (b) | S2 interface (on Fake) | 1 |
+| [S5](https://github.com/cgi-joe/linxicon_agent/issues/18) | **Jev + V**: Jev client, isotonic calibration map, V/τ selection + regeneration, generators (c), (J) | S4 | 1 |
+| [S6](https://github.com/cgi-joe/linxicon_agent/issues/19) | **Knowledge Base**: store, lookups, switches, prompt KB block, date filter | S4 (prompt hook) | 1 |
+| [S6b](https://github.com/cgi-joe/linxicon_agent/issues/20) | **Trial runner**: `run-trial`, Trial Agent TOML, KB none/ro/fork, Demo-eval refusal, audit flags + register, trial spend cap; runbook trial section | S3, S6 | 1 |
+| [S7](https://github.com/cgi-joe/linxicon_agent/issues/21) | **Pilot**: 5 Demo Games with (c)-off and (J)-off via `run-trial`. **Gate: must pass before any agent plays a Daily.** | S1 smoke, S5, S6b | 1 |
+| [S8](https://github.com/cgi-joe/linxicon_agent/issues/22) | **Demo-train → Checkpoint 25**: record/replay Demo-train Set, Warm-up Checkpoints | S6, S7 | 1 |
 | — | **Milestone 1 = all 11 Roster Players play a Daily Game** | | |
-| S9 | Demo-train to 100 + Demo-eval runs (warm-up curve, generator ladder); writes the Demo-eval closed marker | S8 | 2 |
-| S10 | HTML harness: play | S2 | 2 |
-| S11 | HTML harness: viewer | S10 | 2 |
-| S12 | HTML harness: compare | S11 | 2 |
-| S13 | Analysis: metrics, Wilson CIs, paired tests, the 8 report artifacts | Traces | 2 |
+| [S9](https://github.com/cgi-joe/linxicon_agent/issues/23) | Demo-train to 100 + Demo-eval runs (warm-up curve, generator ladder); writes the Demo-eval closed marker | S8 | 2 |
+| [S10](https://github.com/cgi-joe/linxicon_agent/issues/24) | HTML harness: play | S2 | 2 |
+| [S11](https://github.com/cgi-joe/linxicon_agent/issues/25) | HTML harness: viewer | S10 | 2 |
+| [S12](https://github.com/cgi-joe/linxicon_agent/issues/26) | HTML harness: compare | S11 | 2 |
+| [S13](https://github.com/cgi-joe/linxicon_agent/issues/27) | Analysis: metrics, Wilson CIs, paired tests, the 8 report artifacts | Traces | 2 |
 
-Parallel from day one: **S1 ∥ S4 (on Fake) ∥ calibration-map fit ∥ S6 store**.
+Parallel tracks follow the dependency edges: **S0 ∥ S1** first; once S2 lands, **S3 ∥ S4 ∥ S10**; once S4 lands, **S5 ∥ S6** (and S11–S13 alongside).
 
 **Staggered first Daily**: don't wait for all 11. As soon as S3 exists, the human plays Dailies on the CLI relay. Once the pilot passes, 7 Players play each Daily — (a), (b), (c)-off, (J)-off, Daily-learned (c) and (J) (they start empty), and the human. The 4 Demo-KB agents join on the first day Checkpoint 25 exists. Paired tests use the days both Players share.
 
