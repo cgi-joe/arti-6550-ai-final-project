@@ -158,6 +158,7 @@ class LinxiconClient:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
         on_response: Callable[[str, httpx.Response], None] | None = None,
+        throttle: Callable[[], None] | None = None,
     ) -> None:
         self.jar = jar
         self.min_gap = min_gap
@@ -167,6 +168,7 @@ class LinxiconClient:
         self._clock = clock
         self._last: float | None = None
         self._on_response = on_response
+        self._throttle = throttle  # a rate shared with other clients, on top of `min_gap`
         self._functions = functions
         self.http = httpx.Client(
             base_url=BASE_URL,
@@ -194,6 +196,8 @@ class LinxiconClient:
             gap = self.min_gap - (self._clock() - self._last)
             if gap > 0:
                 self._sleep(gap)
+        if self._throttle:
+            self._throttle()
         self._last = self._clock()
 
     def _send(self, label: str, method: str, url: str, **kwargs: Any) -> httpx.Response:
