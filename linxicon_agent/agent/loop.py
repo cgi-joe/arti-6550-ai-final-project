@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from time import perf_counter
 from typing import Any
 
 from linxicon_agent.agent.openrouter import OpenRouterClient, OpenRouterError
@@ -103,7 +104,11 @@ class Agent:
                 c["V"] = value(c["P_S"], c["P_T"], c["m_S"], c["m_T"], self.lam)
             return
         sides = state["start_side"] + state["target_side"]
-        self._jev_p([c["word"] for c in survivors], sides, calls)
+        started = perf_counter()
+        try:
+            self._jev_p([c["word"] for c in survivors], sides, calls)
+        finally:
+            self._jev_wait_ms += (perf_counter() - started) * 1000
         for c in survivors:
             c["p_raw"] = {w: self._jev_cache[(w, c["word"])] for w in sides}
             c["p"] = {w: self.calibration(v) for w, v in c["p_raw"].items()}
@@ -135,6 +140,7 @@ class Agent:
         calls = []
         jev_calls: list[dict[str, Any]] = []
         self._jev_usage_complete = True
+        self._jev_wait_ms = 0.0
         attempts = []
         selected = None
         requested_pick = None
@@ -239,7 +245,7 @@ class Agent:
                             "temperature": "model default"},
                        **({"jev": {"input_tokens": sum(c["input_tokens"] for c in jev_calls),
                                    "cost_usd": sum(c["cost_usd"] for c in jev_calls),
-                                   "latency_ms": sum(c["latency_ms"] for c in jev_calls),
+                                   "latency_ms": self._jev_wait_ms,
                                    "calls": jev_calls, "usage_complete": self._jev_usage_complete,
                                    "calibration_sha256": self.calibration.sha256}}
                           if self.generator == "J" else {}))

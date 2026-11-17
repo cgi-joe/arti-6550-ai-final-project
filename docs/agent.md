@@ -134,8 +134,8 @@ Otherwise the one regeneration runs. Its prompt lists the first batch with each 
 V or filter reason. After that, the best Candidate across both batches is placed
 (`"best_of_both"`); the agent never quits early. Each scored Candidate in the Trace
 carries P_S, P_T, m_S, m_T and V, and for (J) also `p_raw` and calibrated `p` per Side
-word. A (J) turn adds a `jev` block: input tokens, cost, summed call latency, each
-call's billing, `usage_complete`, and the map's `calibration_sha256`.
+word. A (J) turn adds a `jev` block: input tokens, cost, the turn's wall-clock wait for
+Jev (`latency_ms`; its calls overlap), each call's billing and latency, `usage_complete`, and the map's `calibration_sha256`.
 `JevClient` takes the same `before_call` and `on_usage` hooks as `OpenRouterClient`.
 A Jev failure stops the turn like an LLM API failure: an incident and no Placement.
 The Decisions API has no sampling parameters, so none are sent.

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import time
 
 import httpx
 import pytest
@@ -191,3 +192,22 @@ def test_generator_j_places_the_first_batch_best_when_the_regeneration_is_unusab
     assert turn["regenerated"] is True
     assert turn["selection_reason"] == "best_of_both"
     assert turn["attempts"][1]["error"]
+
+
+def test_generator_j_traces_the_turn_s_jev_wait_not_the_sum_of_its_parallel_calls(tmp_path, calibration):
+    model = RecordedModel({"candidates": [candidate(w) for w in WORDS]})
+    jev = RecordedJev({("twenty", "score"): 0.9, ("writing", "score"): 0.9})
+
+    def slow(request):
+        time.sleep(0.2)
+        return jev(request)
+
+    env = FakeEnvironment("twenty", "writing", {("score", "twenty"): 0.5, ("score", "writing"): 0.6})
+    path = tmp_path / "trace.jsonl"
+    with model.client() as llm, JevClient(api_key="test-key", transport=httpx.MockTransport(slow)) as client, \
+            TraceWriter(path, player="J", game=Game("practice")) as trace:
+        play_game(env, Game("practice"), Agent(llm, generator="J", jev=client, calibration=calibration), trace)
+
+    turn = next(e for e in read_trace(path) if e["event"] == "turn")
+    assert len(turn["jev"]["calls"]) == 2
+    assert 200 <= turn["jev"]["latency_ms"] < 350  # the two requests overlap; their sum is ≥ 400
