@@ -155,15 +155,17 @@ class Agent:
 
 def play_game(env: Environment, game: Game, agent: Agent, trace: TraceWriter) -> Observation:
     agent.reset()
-    obs = env.start(game)
-    trace.game_start(obs)
+    obs = None
     try:
+        obs = env.start(game)
+        trace.game_start(obs)
         while obs.status == "in_progress":
             result = env.place(agent.choose(obs, trace))
             trace.placement(result)
             obs = result.observation
     except Exception as exc:
-        trace.incident(str(exc), error_type=type(exc).__name__, placements_used=obs.placements_used)
+        trace.incident(str(exc), error_type=type(exc).__name__,
+                       placements_used=obs.placements_used if obs is not None else None)
         raise
     trace.game_end(obs)
     return obs
