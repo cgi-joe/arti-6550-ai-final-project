@@ -26,7 +26,7 @@ Adapter: `httpx`; server-function IDs discovered by name from `/_build/assets/*.
 
 ## 4. Jev scoring
 
-One `noul` per Candidate ("strongly related in meaning?"), batched one request per Board word over all Candidates; state `{board_word, candidates}`, no game context. AUC 0.94; start at p ≥ 0.6. Raw p goes through an isotonic **calibration map** fit once offline on the 724 oracle-labeled pairs. — [What Jev questions score a Candidate?](https://github.com/cgi-joe/linxicon_agent/issues/7) (prototype on branch `prototype/jev-scoring`)
+One `noul` per Candidate ("strongly related in meaning?"), batched one request per Board word over all Candidates; state `{board_word, candidates}`, no game context. AUC 0.94; start at p ≥ 0.6. Raw p goes through an isotonic **calibration map** fit once offline on the 724 oracle-labeled pairs. Jev is pinned to `typesafe/jev-1.14-20261014` (the latest release, chosen in S5) for every run; the map is fit on that model's answers (AUC 0.939) and is valid only for it. — [What Jev questions score a Candidate?](https://github.com/cgi-joe/linxicon_agent/issues/7) (prototype on branch `prototype/jev-scoring`)
 
 ## 5. One agent turn
 

@@ -63,6 +63,12 @@ def output_schema(generator: str) -> dict[str, Any]:
                       "type": "array", "items": {"type": "string"}}},
                   "required": ["word", "intended_links"]},
     }}
+    if generator == "c":
+        item = properties["candidates"]["items"]
+        for key, side in (("p_start", "Start Side"), ("p_target", "Target Side")):
+            item["properties"][key] = {"type": "number", "description":
+                                       f"Probability that this word Links to at least one {side} word"}
+            item["required"].append(key)
     if generator == "b":
         properties["pick"] = {"type": "string", "description": "The word you choose from candidates"}
     return {"type": "object", "additionalProperties": False,
@@ -70,8 +76,11 @@ def output_schema(generator: str) -> dict[str, Any]:
 
 
 def messages(state: dict[str, Any], generator: str) -> list[dict[str, str]]:
-    instruction = ("Propose 1 Candidate." if generator == "a" else
-                   "Propose 10 Candidates and choose one by putting its word in pick.")
+    instruction = {"a": "Propose 1 Candidate.",
+                   "b": "Propose 10 Candidates and choose one by putting its word in pick.",
+                   "c": "Propose 10 Candidates. For each, give p_start and p_target: the probability that it Links "
+                         "to at least one Start Side word, and to at least one Target Side word.",
+                   "J": "Propose 10 Candidates."}[generator]
     return [{"role": "system", "content": RULES},
             {"role": "user", "content": json.dumps(state) + "\n" + instruction
              + " Include intended_links (Board words) for every Candidate."}]
