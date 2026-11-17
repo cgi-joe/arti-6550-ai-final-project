@@ -69,7 +69,8 @@ def test_generator_a_finishes_a_game_and_records_each_turn(tmp_path):
     assert request["provider"]["require_parameters"] is True
     assert request["response_format"]["type"] == "json_schema"
     assert request["response_format"]["json_schema"]["strict"] is True
-    assert request["temperature"] == 0.7
+    assert "temperature" not in request  # no Haiku 5.5 endpoint accepts it
+    assert turns[0]["llm"]["temperature"] == "model default"
 
 
 def test_generator_b_places_its_own_pick_without_topping_up_filtered_candidates(tmp_path):
@@ -105,7 +106,7 @@ def test_empty_first_batch_regenerates_once_and_accounts_for_both_calls(tmp_path
     assert turn["llm"]["prompt_tokens"] == 200
     assert turn["llm"]["completion_tokens"] == 40
     assert turn["llm"]["cost_usd"] == 0.00004
-    assert [r["temperature"] for r in model.requests] == [0.7, 1.0]
+    assert all("temperature" not in r for r in model.requests)
     assert "on_board" in model.requests[1]["messages"][-1]["content"]
 
 
@@ -187,6 +188,31 @@ def test_two_empty_batches_leave_an_incident_without_spending_a_placement(tmp_pa
     assert events[1]["selected"] is None and events[1]["llm"]["cost_usd"] == 0.00004
     assert events[-1]["placements_used"] == 0
     assert len(model.requests) == 2
+
+
+def test_startup_failure_records_an_incident_and_preserves_the_error(tmp_path):
+    failure = RuntimeError("Game server unavailable")
+
+    class UnavailableEnvironment:
+        def start(self, game):
+            raise failure
+
+        def place(self, word):
+            pytest.fail("A failed startup must not place a word")
+
+    model = RecordedModel()
+    path = tmp_path / "trace.jsonl"
+    with model.client() as client, TraceWriter(path, player="a", game=Game("practice")) as trace:
+        with pytest.raises(RuntimeError) as error:
+            play_game(UnavailableEnvironment(), Game("practice"), Agent(client, generator="a"), trace)
+
+    assert error.value is failure
+    assert model.requests == []
+    events = read_trace(path)
+    assert [event["event"] for event in events] == ["incident"]
+    assert events[0]["error"] == "Game server unavailable"
+    assert events[0]["error_type"] == "RuntimeError"
+    assert events[0]["placements_used"] is None
 
 
 @pytest.mark.parametrize("bad_output", [

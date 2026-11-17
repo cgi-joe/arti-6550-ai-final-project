@@ -1,0 +1,15 @@
+# The Roster's agent Players for run-daily (spec §7, §8).
+# (c) and (J), each with 4 KB conditions, join when S5/S6 land.
+
+model = "anthropic/claude-haiku-5.5"
+rate = 2.5  # linxicon.com requests per second, all Players together
+
+[spend]
+cap_usd = 25.0     # the evaluation budget; counts every line already in runs/ledger.jsonl
+reserve_usd = 0.01 # held per OpenRouter call until its real cost is known
+
+[players.a]
+generator = "a"
+
+[players.b]
+generator = "b"

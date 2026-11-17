@@ -52,13 +52,13 @@ class OpenRouterClient:
     def close(self) -> None:
         self.http.close()
 
-    def complete(self, messages: list[dict[str, str]], schema: dict[str, Any], *,
-                 temperature: float = 0.7) -> Completion:
+    def complete(self, messages: list[dict[str, str]], schema: dict[str, Any]) -> Completion:
+        """Sampling is the model's default: no Haiku 5.5 endpoint accepts `temperature`."""
         if self.before_call:
             self.before_call()
         started = perf_counter()
         payload = {
-            "model": self.model, "messages": messages, "temperature": temperature,
+            "model": self.model, "messages": messages,
             "max_tokens": 2048, "reasoning": {"enabled": False},
             "provider": {"require_parameters": True},
             "response_format": {"type": "json_schema", "json_schema": {

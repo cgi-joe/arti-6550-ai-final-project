@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from linxicon_agent.agent.openrouter import OpenRouterClient, OpenRouterError
 from linxicon_agent.agent.prompts import board_state, messages, output_schema, ranked_anchors
-from linxicon_agent.env.environment import Environment, Game, Observation
+from linxicon_agent.env.environment import Environment, Game, Observation, Placement
 from linxicon_agent.env.rules import WORD_RE
 from linxicon_agent.trace.trace import TraceWriter
 
@@ -83,8 +83,7 @@ class Agent:
         try:
             for batch in range(2):
                 try:
-                    completion = self.client.complete(prompt, output_schema(self.generator),
-                                                      temperature=0.7 if batch == 0 else 1.0)
+                    completion = self.client.complete(prompt, output_schema(self.generator))
                 except OpenRouterError as exc:
                     if exc.usage is not None:
                         calls.append(exc.usage)
@@ -150,20 +149,34 @@ class Agent:
                        kb_hint=None,
                        attempts=attempts,
                        regenerated=batch == 1,
-                       llm={**usage, "calls": calls, "usage_complete": usage_complete})
+                       llm={**usage, "calls": calls, "usage_complete": usage_complete,
+                            "temperature": "model default"})
 
 
-def play_game(env: Environment, game: Game, agent: Agent, trace: TraceWriter) -> Observation:
+def play_game(env: Environment, game: Game, agent: Agent, trace: TraceWriter, *,
+              history: Sequence[Placement] | None = None) -> Observation:
+    """Play `game` to its end. With `history` (the Trace's Placements so far),
+    the game is resumed rather than started."""
     agent.reset()
-    obs = env.start(game)
-    trace.game_start(obs)
+    obs = None
     try:
+        if history is None:
+            obs = env.start(game)
+            trace.game_start(obs)
+        else:
+            obs, recovered = env.resume(game, history)
+            trace.incident("resumed", placements=len(history))
+            for r in recovered:
+                trace.incident("recovered", word=r.placement.word, n=r.placement.n,
+                               note="on the game's page but not in the Trace; scores are its drawn Links only")
+                trace.placement(r)
         while obs.status == "in_progress":
             result = env.place(agent.choose(obs, trace))
             trace.placement(result)
             obs = result.observation
     except Exception as exc:
-        trace.incident(str(exc), error_type=type(exc).__name__, placements_used=obs.placements_used)
+        trace.incident(str(exc), error_type=type(exc).__name__,
+                       placements_used=obs.placements_used if obs is not None else None)
         raise
     trace.game_end(obs)
     return obs

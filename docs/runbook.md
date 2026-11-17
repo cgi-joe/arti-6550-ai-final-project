@@ -23,7 +23,7 @@ git push
   - the game is already recorded with a different pair. Investigate before touching the file.
 - Run just before midnight UTC and you get the day that is ending. That is fine if it was not yet recorded. Run again after the rollover for the new day.
 
-`run-daily` will record the pair itself once it exists (S3); until then this is a manual daily step.
+`relay` and `run-daily` record the pair themselves too; commit `data/daily_pairs.jsonl` whenever it changes.
 
 ## Play the Daily on the CLI relay (human Player)
 
@@ -47,6 +47,28 @@ uv run relay --practice      # a Practice Game, e.g. to warm up (never counts)
 - On resume, the Trace is replayed and checked against the game's page. If the game took a word that the Trace never recorded (a crash between the two), that word is recovered from the page. Its scores are then only its drawn Links, and the Trace gets a `recovered` incident.
 - If the site errors or our Board disagrees with the game (`RulesMismatch`), the relay writes an `incident` line to the Trace, prints the Game directory and exits. Run it again to resume. If it fails again, stop and investigate: don't start a fresh cookie, because that would be a second attempt at the Daily.
 - A finished Game (Trace has `game_end`) is refused: one attempt per Player per Daily.
+
+## Run the agents on the Daily (`run-daily`)
+
+The daily routine: record the pair after 00:00 UTC, the human plays on the relay, then `run-daily` plays every agent Player in `config/roster.toml` in parallel. The agents may also go first. Their results then stay hidden until you mark the day with `--human-done`, so the human plays blind.
+
+```bash
+uv run run-daily --dry-run --budget 3   # check the pipeline first: the Fake, real LLM calls (a few cents)
+uv run run-daily                        # today's Daily, all agent Players
+uv run run-daily --human-done           # after the human's game: show the agents' results
+```
+
+- Each Player's Game lives in `runs/daily/<gameId>/<player>/` (`jar.json`, `trace.jsonl`, `manifest.json`), next to the human's. A dry run goes to `runs/dry-run/<UTC date>/<player>/` and plays a Fake pair with no Pair Scores, so its games never Link: it checks the plumbing, not the play.
+- Requests to linxicon.com share one rate across all Players (`rate` in the config, default 2.5/s), on top of each Player's own 1 s gap.
+- **Hidden results:** without `--human-done`, the run prints only how many Players have finished. Don't open the agents' Traces before the human plays. `--human-done` writes `runs/daily/<gameId>/human_done`. From then on, every `run-daily` that day prints each Player's status and Placements.
+- **Ledger:** every OpenRouter call, including a dry run's, adds one line to `runs/ledger.jsonl` (`run`, `player`, tokens, `cost_usd`, `request_id`). Total spend so far: `jq -s 'map(.cost_usd) | add' runs/ledger.jsonl`.
+- **Spend guard:** before each call, the run checks that the ledger's total, plus `reserve_usd` for each call in flight, stays within `cap_usd`. When it would not, each Player stops at its next call with a `spend cap` incident, and the run exits non-zero. To go on, raise the cap in the config (a deliberate decision), then run again.
+
+### Incidents and resuming
+
+- When a Player stops (site error, `RulesMismatch`, OpenRouter error, spend cap), its Trace gets an `incident` line, and the other Players carry on. The run prints which Players stopped and exits non-zero.
+- Run `uv run run-daily` again the same day. Players whose Trace has `game_end` are skipped. Unfinished ones resume from their jar and Trace, as with the relay. Never delete a Player's `jar.json` to start over: that would be a second attempt at the Daily.
+- An OpenRouter error that says "reconcile billing before resume" means a call may have been charged without reaching the ledger. Check the OpenRouter activity page before you resume.
 
 ## Smoke test
 

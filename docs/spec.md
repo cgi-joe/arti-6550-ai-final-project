@@ -30,7 +30,7 @@ One `noul` per Candidate ("strongly related in meaning?"), batched one request p
 
 ## 5. One agent turn
 
-Shared rules card + Board-by-Side prompt aimed at the Anchor Pair (switch after 2 turns without a new Link). JSON output with `intended_links`, no chain of thought; temperature 0.7, regeneration 1.0. Shared filtering (lowercase/trim → `^[a-z]{3,15}$` → on Board → Refused this game → KB `is_invalid` → batch duplicates).
+Shared rules card + Board-by-Side prompt aimed at the Anchor Pair (switch after 2 turns without a new Link). JSON output with `intended_links`, no chain of thought; the model's default sampling (planned: temperature 0.7, regeneration 1.0, but no OpenRouter endpoint for Haiku 5.5 accepts `temperature`). Shared filtering (lowercase/trim → `^[a-z]{3,15}$` → on Board → Refused this game → KB `is_invalid` → batch duplicates).
 
 Generators (k = 10 except (a)): (a) places 1 word; (b) proposes 10 and picks; (c) proposes 10 with self-reported P_S/P_T; (J) proposes 10, Jev scores them. (c) and (J) share V = P_S·P_T + λ(P_S·m_T + P_T·m_S), λ = 0.5, τ = 0.25; below τ regenerate once, then place the best across both batches. Never quit early. KB enters as prompt hints only (known bridges, partners, hubs), no bypass. — [What happens in one agent turn?](https://github.com/cgi-joe/linxicon_agent/issues/9)
 
@@ -45,7 +45,7 @@ Private per agent. Stores Pair Scores (all observed, with per-game `linked` flag
 - **Demo-train Set** 100 pairs played by (c) and (J) with KB on; **Warm-up Checkpoints** at 5, 10, 20, 25, 50, 75, 100. Daily Demo-frozen uses **Checkpoint 25**; Demo + Daily starts from a copy.
 - **Demo-eval Set** 20 pairs: KB-off ladder ((a), (b), (c)-off, (J)-off) and every Checkpoint × {(c), (J)} frozen. No human on Demo Games.
 - Shared Demo pairs via same-cookie retry; if the smoke test fails, fresh unpaired pairs and unpaired statistics.
-- **Pilot**: 5 Demo Games (outside both sets) with (c)-off and (J)-off; may only adjust budget, τ or set sizes. No λ/τ grid search.
+- **Pilot**: 5 Demo Games (outside both sets) with (c)-off and (J)-off; may only adjust budget, τ or set sizes. No λ/τ grid search. Plus a **repeat check**: (a) and (b) each play the same 3 Practice pairs 5 times (same-cookie retry), so the report can give within-pair variance, i.e. how much of the spread is the model's sampling rather than pair difficulty.
 - **Daily ops**: record pair after 00:00 UTC → human plays → `run-daily` runs the 10 agents in parallel behind a global ~2–3 req/s limit; agents may run first but stay silent until `--human-done`. A missed day is missing for everyone.
 - **Trace**: one JSONL per (Player, Game) + run manifest; event lines `game_start`, `turn`, `placement`, `incident`, `game_end`.
 - **Metrics**: solve rate (Wilson 95% CI), Placements per game (solved-only and all-with-unsolved-at-48), Chain length (solved), cost and latency (agents). Paired McNemar/sign and Wilcoxon tests reported as effect sizes with CIs.

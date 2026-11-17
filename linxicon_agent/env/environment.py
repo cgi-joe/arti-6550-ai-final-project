@@ -79,6 +79,11 @@ class Environment(Protocol):
 
     def place(self, word: str) -> PlacementResult: ...
 
+    def resume(self, game: Game, history: Sequence[Placement]) -> tuple[Observation, tuple[PlacementResult, ...]]:
+        """Pick up a Game left in progress, given the Placements its Trace holds;
+        also returns any Placements the game took that the Trace missed."""
+        ...
+
 
 @dataclass(frozen=True)
 class _Submitted:
@@ -174,6 +179,13 @@ class FakeEnvironment(_BoardEnvironment):
         if self.dictionary is not None and word not in self.dictionary:
             return _Submitted(refused="invalid")
         return _Submitted(tuple((w, self.scores.get(frozenset((word, w)), 0.0)) for w in self.board))
+
+    def resume(self, game: Game, history: Sequence[Placement]) -> tuple[Observation, tuple[PlacementResult, ...]]:
+        """Replay `history` on a fresh Board (the Fake keeps nothing between runs)."""
+        self.start(game)
+        for p in history:
+            self._record(p.word, _Submitted(p.scores, refused=p.reason))
+        return self.observation(), ()
 
 
 class LinxiconEnvironment(_BoardEnvironment):

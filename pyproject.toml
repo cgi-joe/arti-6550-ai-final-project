@@ -13,6 +13,7 @@ dependencies = [
 record-daily = "linxicon_agent.runner.record_daily:main"
 smoke-test = "linxicon_agent.adapter.smoke:main"
 relay = "linxicon_agent.runner.relay:main"
+run-daily = "linxicon_agent.runner.run_daily:main"
 
 [dependency-groups]
 dev = [
