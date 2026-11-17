@@ -9,11 +9,16 @@ from a table of Pair Scores, for tests.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
-from linxicon_agent.adapter.client import GameState, LinxiconClient, LinxiconError
+from linxicon_agent.adapter.client import (
+    Connection,
+    GameState,
+    LinxiconClient,
+    LinxiconError,
+)
 from linxicon_agent.env.rules import BOARD_CAP, WORD_RE, Link, find_chain, prune_links
 
 GameType = Literal["daily", "practice"]
@@ -97,13 +102,16 @@ class _BoardEnvironment:
         raise NotImplementedError
 
     def start(self, game: Game) -> Observation:
-        self.tl, self.br = self._begin(game)
-        self.board: list[str] = [self.tl, self.br]
+        self._reset(*self._begin(game))
+        return self.observation()
+
+    def _reset(self, tl: str, br: str) -> None:
+        self.tl, self.br = tl, br
+        self.board: list[str] = [tl, br]
         self.links: list[Link] = []
         self.placements: list[Placement] = []
         self.status: Status = "in_progress"
         self.chain: tuple[str, ...] | None = None
-        return self.observation()
 
     def observation(self) -> Observation:
         used = len(self.placements)
@@ -114,15 +122,22 @@ class _BoardEnvironment:
         if self.status != "in_progress":
             raise GameOver(f"game is {self.status}")
         word = word.strip().lower()
-        n = len(self.placements) + 1
         if not WORD_RE.match(word):
             answer = _Submitted(refused="invalid")
         elif word in self.board:
             answer = _Submitted(refused="duplicate")
         else:
             answer = self._submit(word)
+        placement, added, evicted = self._record(word, answer)
+        if answer.status and answer.status != _SERVER_STATUS[self.status]:
+            raise RulesMismatch(f"after {word!r} the game says {answer.status!r}, our Board says {self.status!r}")
+        return PlacementResult(placement, tuple(added), tuple(evicted), self.observation())
+
+    def _record(self, word: str, answer: _Submitted) -> tuple[Placement, list[Link], list[Link]]:
+        """Put one answered Placement on the Board; returns it with the Links it added and evicted."""
         added: list[Link] = []
         evicted: list[Link] = []
+        n = len(self.placements) + 1
         if answer.refused:
             placement = Placement(n, word, "refused", answer.refused)
         else:
@@ -139,9 +154,7 @@ class _BoardEnvironment:
             self.status = "game-cap-lost"  # the game's own end comes first
         elif len(self.placements) >= self.budget:
             self.status = "budget-lost"
-        if answer.status and answer.status != _SERVER_STATUS[self.status]:
-            raise RulesMismatch(f"after {word!r} the game says {answer.status!r}, our Board says {self.status!r}")
-        return PlacementResult(placement, tuple(added), tuple(evicted), self.observation())
+        return placement, added, evicted
 
 
 class FakeEnvironment(_BoardEnvironment):
@@ -178,7 +191,7 @@ class LinxiconEnvironment(_BoardEnvironment):
         if game.type == "daily":
             state = self.client.load("daily")
             if not _fresh(state):
-                raise LinxiconError("this cookie has already played today's Daily; resuming is not supported yet")
+                raise LinxiconError("this cookie has already started today's Daily; resume it from its Trace")
         elif game.replay_of:
             state = self.client.retry_practice(game.replay_of)
         else:
@@ -187,9 +200,49 @@ class LinxiconEnvironment(_BoardEnvironment):
                 state = self.client.new_practice(state.session.round_id)
         if not _fresh(state):
             raise LinxiconError(f"expected a fresh round, got {state.session}")
+        self._use(state)
+        return state.tl, state.br
+
+    def _use(self, state: GameState) -> None:
         self.state = state
         self.revision = state.session.revision
-        return state.tl, state.br
+
+    def resume(self, game: Game, history: Sequence[Placement]) -> tuple[Observation, tuple[PlacementResult, ...]]:
+        """Pick up the Game this cookie left in progress (after a crash).
+
+        `history` is the Placements so far, from the Trace; it is replayed
+        locally and checked against the game's page. Words the page has past
+        the end of `history` (the game took them, the Trace never heard) are
+        recovered with the Links drawn for them, and returned as PlacementResults
+        for the Trace.
+        """
+        state = self.client.load(game.type)
+        if state.session.status != "in_progress":
+            raise LinxiconError(f"cannot resume: the game is {state.session.status}")
+        self._use(state)
+        self._reset(state.tl, state.br)
+        for p in history:
+            placement, _, _ = self._record(p.word, _Submitted(p.scores, refused=p.reason))
+            if placement.outcome != p.outcome:
+                raise RulesMismatch(f"replaying {p.word!r}: the Trace says {p.outcome}, our Board says {placement.outcome}")
+        page = list(state.words)
+        if page[:len(self.board)] != self.board:
+            raise LinxiconError(f"the Trace's Board {self.board} is not the game's {page}")
+        recovered = []
+        for word in page[len(self.board):]:
+            scores = tuple((c.b if c.a == word else c.a, c.score) for c in state.connections
+                           if word in (c.a, c.b) and {c.a, c.b} - {word} <= set(self.board))
+            placement, added, evicted = self._record(word, _Submitted(scores))
+            recovered.append(PlacementResult(placement, tuple(added), tuple(evicted), self.observation()))
+
+        def drawn(links: Iterable[Link | Connection]) -> set[tuple[frozenset[str], float]]:
+            return {(frozenset((x.a, x.b)), round(x.score, 9)) for x in links}
+
+        if drawn(self.links) != drawn(state.connections):
+            raise LinxiconError("the Links rebuilt from the Trace are not the ones the game draws")
+        if self.status != "in_progress":
+            raise RulesMismatch(f"the game is in progress, our Board says {self.status!r}")
+        return self.observation(), tuple(recovered)
 
     def _submit(self, word: str) -> _Submitted:
         s = self.state.session

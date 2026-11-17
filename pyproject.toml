@@ -6,11 +6,13 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "httpx>=0.28",
+    "playwright>=1.65.2",
 ]
 
 [project.scripts]
 record-daily = "linxicon_agent.runner.record_daily:main"
 smoke-test = "linxicon_agent.adapter.smoke:main"
+relay = "linxicon_agent.runner.relay:main"
 
 [dependency-groups]
 dev = [
