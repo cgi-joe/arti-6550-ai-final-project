@@ -175,3 +175,19 @@ def test_jev_failure_stops_the_turn_with_an_incident_and_no_placement(tmp_path, 
     assert turn["jev"]["usage_complete"] is False
     assert turn["jev"]["cost_usd"] == pytest.approx(0.0001)  # the call that answered
     assert turn["llm"]["cost_usd"] == pytest.approx(0.00002)
+
+
+def test_generator_j_places_the_first_batch_best_when_the_regeneration_is_unusable(tmp_path, calibration):
+    model = RecordedModel({"candidates": [candidate(w) for w in WORDS]}, "not json")
+    jev = RecordedJev({("twenty", "note"): 0.95})
+    env = FakeEnvironment("twenty", "writing", {("note", "twenty"): 0.6}, budget=1)
+    path = tmp_path / "trace.jsonl"
+    with model.client() as llm, jev.client() as client, \
+            TraceWriter(path, player="J", game=Game("practice")) as trace:
+        result = play_game(env, Game("practice"), Agent(llm, generator="J", jev=client, calibration=calibration), trace)
+
+    assert [p.word for p in result.placements] == ["note"]
+    turn = next(e for e in read_trace(path) if e["event"] == "turn")
+    assert turn["regenerated"] is True
+    assert turn["selection_reason"] == "best_of_both"
+    assert turn["attempts"][1]["error"]

@@ -195,11 +195,7 @@ class Agent:
                             selected, selection_reason = best["word"], "best_value"
                             return selected
                     if batch == 1:
-                        scored = [c for c in candidates if c["filter_reason"] is None]
-                        if scored:
-                            selected = max(scored, key=lambda c: c["V"])["word"]
-                            selection_reason = "best_of_both"
-                            return selected
+                        break
                     else:
                         prompt = messages(state, self.generator) + [{
                             "role": "user", "content": ("No Candidate reached the value threshold. " if survivors
@@ -220,6 +216,12 @@ class Agent:
                     "role": "user", "content": "No Candidate survived. Propose different words. "
                     + json.dumps(current),
                 }]
+            # (c) and (J) never quit early: an unusable or weak regeneration still leaves the first batch.
+            scored = [c for c in candidates if "V" in c]
+            if scored:
+                selected = max(scored, key=lambda c: c["V"])["word"]
+                selection_reason = "best_of_both"
+                return selected
             raise CandidateExhausted("No Candidate survived the two allowed batches")
         except Exception as exc:
             error = str(exc)
