@@ -1,0 +1,222 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#F9F8F5"><link rel="stylesheet" href="/styles.css"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&amp;family=McLaren&amp;display=swap" rel="stylesheet"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&amp;icon_names=ac_unit,arrow_drop_down,arrow_drop_up,arrow_left,arrow_right,bolt,category,exercise,history,join,link,mode_heat,monitoring,open_in_new,person,refresh,settings,share,translate,weight&amp;display=block"><link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png"><link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png"><link rel="icon" type="image/png" sizes="16x16" href="/favicon/favicon-16x16.png"><link rel="manifest" href="/favicon/site.webmanifest" crossorigin="use-credentials"><meta property="og:title" content="Linxicon"><meta property="og:type" content="website"><meta property="og:url" content="https://linxicon.com"><meta property="og:image" content="https://linxicon.com/open-graph/linxicon.png?v=20261026"><meta property="og:image:type" content="image/png"><meta property="og:image:alt" content="Linxicon. Link words. Build a chain of meaning. Play today's puzzle."><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:description" content="Link 2 random words together by creating a chain of meaning!"><meta property="og:site_name" content="Linxicon"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Linxicon"><meta name="twitter:description" content="Link 2 random words together by creating a chain of meaning!"><meta name="twitter:image" content="https://linxicon.com/open-graph/linxicon.png?v=20261026"><meta name="twitter:image:alt" content="Linxicon. Link words. Build a chain of meaning. Play today's puzzle."><meta name="twitter:creator" content="@theAbeTrain"><script>window.__twlPrivacy = window.__twlPrivacy || {};
+          // NitroPay writes its own consent updates to the default dataLayer.
+          // Keep this property's queue separate so a vendor storage grant cannot
+          // override the visitor's custom Analytics choice for our Google tag.
+          window.twlAnalyticsDataLayer = window.twlAnalyticsDataLayer || [];
+          window.__twlPrivacy.gtag = function () { window.twlAnalyticsDataLayer.push(arguments); };
+          // Local Playwright runs can serve production-stage pages. Keep their
+          // page views and consent choices out of the real GA4 property.
+          var analyticsHostname = window.location.hostname.toLowerCase();
+          window.__twlPrivacy.analyticsDisabledForLocalhost =
+            analyticsHostname === "localhost" ||
+            analyticsHostname.endsWith(".localhost") ||
+            analyticsHostname === "127.0.0.1" ||
+            analyticsHostname === "0.0.0.0" ||
+            analyticsHostname === "[::1]" ||
+            analyticsHostname === "::1";
+
+          // NitroPay displays this choice in the banner's advanced settings.
+          window.nitroAdsCustomConsents = {
+            ga: {
+              name: "Google Analytics Consent",
+              description: "Consent for Analytics cookies and full measurement.",
+            },
+          };
+          window.__twlPrivacy.analyticsConsentGranted = false;
+
+          // Advanced Consent Mode loads Google only after these defaults are on
+          // the data layer. With analytics storage denied, Google can receive a
+          // limited cookieless page signal but must not create Analytics cookies.
+          window.__twlPrivacy.gtag("consent", "default", {
+            analytics_storage: "denied",
+            ad_storage: "denied",
+            ad_user_data: "denied",
+            ad_personalization: "denied",
+          });
+
+          window.__twlPrivacy.denyGoogleAnalytics = function () {
+            window.__twlPrivacy.analyticsConsentGranted = false;
+            window.__twlPrivacy.gtag("consent", "update", {
+              analytics_storage: "denied",
+              ad_storage: "denied",
+              ad_user_data: "denied",
+              ad_personalization: "denied",
+            });
+          };
+
+          // Download and configure this site's GA4 property at most once. This
+          // function deliberately does not grant storage: loading the tag and
+          // granting analytics are separate operations in Advanced Consent Mode.
+          window.__twlPrivacy.loadGoogleAnalytics = function () {
+            if (window.__twlPrivacy.analyticsDisabledForLocalhost) return;
+            // Global Privacy Control is a browser-level request not to sell or
+            // share data. Treat it conservatively by keeping our own GA4
+            // property completely off, including cookieless pings.
+            if (navigator.globalPrivacyControl === true) {
+              window.__twlPrivacy.analyticsBlockedByGlobalPrivacyControl = true;
+              window.__twlPrivacy.denyGoogleAnalytics();
+              return;
+            }
+            if (window.__twlPrivacy.googleAnalyticsLoaded) return;
+            window.__twlPrivacy.googleAnalyticsLoaded = true;
+            var measurementId = "G-WV0C6S2G3J";
+            window.__twlPrivacy.gtag("js", new Date());
+            window.__twlPrivacy.gtag("config", measurementId);
+            var script = document.createElement("script");
+            script.async = true;
+            script.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(measurementId) + "&l=twlAnalyticsDataLayer";
+            document.head.appendChild(script);
+          };
+
+          // Full application analytics begins only after NitroPay confirms both
+          // device-storage permission and the site's custom Analytics choice.
+          window.__twlPrivacy.grantGoogleAnalytics = function () {
+            if (window.__twlPrivacy.analyticsDisabledForLocalhost) return;
+            if (navigator.globalPrivacyControl === true) {
+              window.__twlPrivacy.analyticsBlockedByGlobalPrivacyControl = true;
+              window.__twlPrivacy.denyGoogleAnalytics();
+              return;
+            }
+            window.__twlPrivacy.loadGoogleAnalytics();
+            window.__twlPrivacy.analyticsConsentGranted = true;
+            window.__twlPrivacy.gtag("consent", "update", {
+              analytics_storage: "granted",
+              ad_storage: "denied",
+              ad_user_data: "denied",
+              ad_personalization: "denied",
+            });
+          };
+
+          // NitroPay stores enabled custom-consent IDs in its ncmp-cc cookie.
+          window.__twlPrivacy.hasStoredGoogleAnalyticsConsent = function () {
+            return document.cookie.split("; ").some(function (cookie) {
+              if (!cookie.startsWith("ncmp-cc=")) return false;
+              return cookie.slice("ncmp-cc=".length).split(",").includes("ga");
+            });
+          };
+
+          // Handle both a saved choice on page load and a new choice made in the banner.
+          window.__twlPrivacy.handleGoogleAnalyticsConsent = function (tcData, success) {
+            if (!success) return;
+            var isStoredConsent = tcData.eventStatus === "tcloaded" && window.__twlPrivacy.hasStoredGoogleAnalyticsConsent();
+            var isCompletedChoice = tcData.eventStatus === "useractioncomplete";
+            if (!isStoredConsent && !isCompletedChoice) return;
+
+            // NitroPay currently leaves custom consents selected when "Reject all" is
+            // used. Requiring TCF purpose 1 keeps full Analytics storage off for
+            // that choice and grants it only when both permissions are approved.
+            var hasStorageConsent = tcData.purpose && tcData.purpose.consents && tcData.purpose.consents[1] === true;
+            if (!hasStorageConsent) {
+              window.__twlPrivacy.denyGoogleAnalytics();
+              return;
+            }
+
+            window.__tcfapi("hasCustomConsent", 2, function (hasConsent) {
+              if (hasConsent === true) {
+                window.__twlPrivacy.grantGoogleAnalytics();
+              } else {
+                window.__twlPrivacy.denyGoogleAnalytics();
+              }
+            }, "ga");
+          };
+
+          // The standalone CMP consumes queued TCF calls, but NitroPay's full ad
+          // script may leave that queue untouched. Register directly once either
+          // loader announces that its API is ready.
+          window.__twlPrivacy.registerGoogleAnalyticsConsentListener = function () {
+            if (window.__twlPrivacy.analyticsConsentListenerRegistered) return;
+            if (typeof window.__tcfapi !== "function") return;
+            window.__twlPrivacy.analyticsConsentListenerRegistered = true;
+            window.__tcfapi(
+              "addEventListener",
+              2,
+              window.__twlPrivacy.handleGoogleAnalyticsConsent
+            );
+          };
+
+          // NitroPay's ad bundle fires nitroAds.loaded just before it publishes
+          // __npcmp_gdpr. A one-time check at either event therefore misses the
+          // non-GDPR result and used to leave GA disabled for most visitors in
+          // the US, Canada, and Australia. Wait for the actual boolean result,
+          // but fail closed after five seconds if the CMP never provides one.
+          window.__twlPrivacy.resolveRegionalPrivacyState = function () {
+            if (window.__twlPrivacy.regionalStateResolved) return;
+            window.__twlPrivacy.registerGoogleAnalyticsConsentListener();
+            var forcedGdprDebug = new URLSearchParams(window.location.search).get("gdpr_debug") === "1";
+
+            // NitroPay can briefly expose its non-GDPR default before applying
+            // the documented gdpr_debug override. Never grant Analytics during
+            // that transition: the explicit QA mode must behave exactly like a
+            // GDPR region from the first instruction onward.
+            if (!forcedGdprDebug && window.__npcmp_gdpr === false) {
+              window.__twlPrivacy.regionalStateResolved = true;
+              window.__twlPrivacy.grantGoogleAnalytics();
+              return;
+            }
+
+            if (
+              window.__npcmp_gdpr === true &&
+              window.__twlPrivacy.analyticsConsentListenerRegistered
+            ) {
+              window.__twlPrivacy.regionalStateResolved = true;
+              return;
+            }
+
+            if (Date.now() >= window.__twlPrivacy.regionalStateDeadline) {
+              window.__twlPrivacy.regionalStateCheckTimedOut = true;
+              return;
+            }
+
+            window.__twlPrivacy.regionalStateCheckTimer = window.setTimeout(
+              window.__twlPrivacy.resolveRegionalPrivacyState,
+              50
+            );
+          };
+
+          window.__twlPrivacy.beginRegionalPrivacyCheck = function () {
+            if (
+              window.__twlPrivacy.regionalStateResolved ||
+              window.__twlPrivacy.regionalStateCheckTimer
+            ) return;
+            window.__twlPrivacy.regionalStateDeadline = Date.now() + 5000;
+            window.__twlPrivacy.resolveRegionalPrivacyState();
+          };
+
+          // Start Advanced Consent Mode immediately, before NitroPay resolves
+          // the region or presents a choice. The denied defaults above remain in
+          // force until the consent callbacks explicitly grant analytics.
+          window.__twlPrivacy.loadGoogleAnalytics();</script><script>(() => {
+          const onNitroPayReady = () => {
+            if (typeof window.__uspapi === "function") {
+              window.__uspapi("addLink", 1);
+            }
+            window.__twlPrivacy.beginRegionalPrivacyCheck();
+          };
+
+          document.addEventListener("DOMContentLoaded", onNitroPayReady, { once: true });
+          document.addEventListener("nitroAds.loaded", onNitroPayReady, { once: true });
+          const consentLoader = document.getElementById("nitropay-consent-loader");
+          if (window.__npcmp_init) {
+            onNitroPayReady();
+          } else {
+            consentLoader?.addEventListener("load", onNitroPayReady, { once: true });
+          }
+        })();</script><script data-cfasync="false">
+              window.nitroAds = window.nitroAds || {
+                createAd: function () {
+                  return new Promise((e) => {
+                    window.nitroAds.queue.push(["createAd", arguments, e]);
+                  });
+                },
+                addUserToken: function () {
+                  window.nitroAds.queue.push(["addUserToken", arguments]);
+                },
+                queue: [],
+              }</script><script data-cfasync="false" async src="https://s.nitropay.com/ads-1851.js"></script><script type="text/javascript">
+      window.nitroSponsor = window.nitroSponsor || {
+        init: function () {
+          window.nitroSponsor.queue.push(["init", arguments]);
+        },
+        status: "init",
+        queue: [],
+      };</script><script async src="https://s.nitropay.com/sponsor.js"></script><script>window._$HY||(e=>{let t=e=>e&&e.hasAttribute&&(e.hasAttribute("data-hk")?e:t(e.host&&e.host.nodeType?e.host:e.parentNode));["click", "input"].forEach((o=>document.addEventListener(o,(o=>{if(!e.events)return;let s=t(o.composedPath&&o.composedPath()[0]||o.target);s&&!e.completed.has(s)&&e.events.push([s,o])}))))})(_$HY={events:[],completed:new WeakSet,r:{},fe(){}});</script><script>self.$R=self.$R||[];_$HY.r["nitropay-sponsor[]"]=$R[0]=($R[1]=($R[2]=()=>{let e={p:0,s:0,f:0};return e.p=new Promise((r,t)=>{e.s=r,e.f=t}),e})()).p;_$HY.r["00000000010000"]=$R[3]=($R[4]=$R[2]()).p;_$HY.r["linxicon-game[{\"gameId\":\"practice\",\"search\":\"\"}]"]=$R[5]=($R[6]=$R[2]()).p;_$HY.r["00000000010004220000000000"]=$R[7]=($R[8]=$R[2]()).p;_$HY.r["000000000100042200000000"]=$R[9]=($R[10]=$R[2]()).p;($R[12]=(e,r)=>{e.s(r),e.p.s=1,e.p.v=r})($R[1],$R[11]={token:"",email:"",isClubMember:!1});$R[12]($R[4],$R[11]);</script><!--xs--><link href="/_build/assets/entry-client-em6OfOpH.css" rel="stylesheet" /><link href="/_build/assets/privacy-policy-UZywnWWt.css" rel="stylesheet" /><link href="/_build/assets/web-BeywHgPL.js" rel="modulepreload" /><link href="/_build/assets/preload-helper-BXl3LOEh.js" rel="modulepreload" /><link href="/_build/assets/appPreparationProtocol-BOzMEO9H.css" rel="stylesheet" /><link href="/_build/assets/appPreparationProtocol-HofeM83S.js" rel="modulepreload" /><link href="/_build/assets/index-BfZ54brR.js" rel="modulepreload" /><link href="/_build/assets/HttpStatusCode-DjTx85av.js" rel="modulepreload" /><link href="/_build/assets/CustomLogo-CkQyqU8L.js" rel="modulepreload" /><link href="/_build/assets/constants-zpZLAM5U.js" rel="modulepreload" /><link href="/_build/assets/components-9Mf-fabi.js" rel="modulepreload" /><link href="/_build/assets/ua-parser-CdzcYDua.js" rel="modulepreload" /><link href="/_build/assets/server-runtime-Bx1ehxC4.js" rel="modulepreload" /><link href="/_build/assets/routing-qS5tMinM.js" rel="modulepreload" /><link href="/_build/assets/entry-client-ClHWkfVo.js" rel="modulepreload" /><meta data-sm="000000000100010" name="description" content="Link 2 random words together by creating a chain of meaning!"/><title data-sm="000000000100020">Linxicon</title><meta data-sm="0000000001000300" name="robots" content="noindex, follow"/><link href="/_build/assets/GameInformation-BUjNOD52.css" rel="stylesheet" /><link href="/_build/assets/datetime-Biz2F2GU.js" rel="modulepreload" /><link href="/_build/assets/MiniStats-DM7fBx9z.css" rel="stylesheet" /><link href="/_build/assets/MiniStats-DK9xuBaW.js" rel="modulepreload" /><link href="/_build/assets/gameLoader-CEak9TAu.js" rel="modulepreload" /><link href="/_build/assets/_gameid_-BfjMojAp.js" rel="modulepreload" /><link href="/_build/assets/practice-DnGJ8T4K.js" rel="modulepreload" /></head><body><div id="app"><!--!$e000000--><div data-hk="000000000100040" class="nitropay-layout  bg-stone-50 dark:bg-stone-900" data-ads="false" data-banner="false" data-rail="false" data-video="false" style="--nitropay-mobile-clearance:0px"><div class="nitropay-page"><div data-hk="000000000100041" class="" data-testid="layout"><div class="w-full p-3 pb-8 text-black dark:text-stone-50"><div data-nitropay-content class="max-w-5xl relative top-0 right-0 bottom-0 left-0 mx-auto flex min-h-screen w-full flex-col justify-between sm:pb-8 md:px-1"><!--!$e0000000001000420--><header data-hk="00000000010004200" class="pt-3 h-13 sm:h-12 z-10 mb-2 w-full"><div class="h-full flex w-full justify-between items-end"><div class="flex w-20 items-end "><a data-hk="000000000100042010" aria-label="help" data-cy="home-link" href="/" class="h-7 active" link="true" ><img data-hk="000000000100042011" src="/icons/linxicon-black.svg" alt="Linxicon" width="24" class="block dark:invert"></a></div><a class="w-max " href="/"><h1 class="text-4xl w-min sm:w-max text-center font-header">Linxicon</h1></a><div class="space-x-1 flex w-20 justify-end items-end"><a data-hk="000000000100042020" aria-label="profile" href="/profile" class="flex h-6 items-end sm:w-20 justify-end inactive" link="true" ><span data-hk="000000000100042021" class="material-symbols-filled leading-none text-black dark:text-gray-200" style="font-size:24px">person</span></a></div></div><hr class="border-stone-700 dark:border-stone-100 block"></header><main data-hk="0000000001000421" class="grow py-2 sm:py-3 lg:py-8"><template id="pl-000000000100042200000000"></template><p class="text-center">Loading game...</p><!--pl-000000000100042200000000--></main><footer data-hk="000000000100042300" class="twl-footer " style="" aria-label="Footer"><div class="twl-footer-inner"><div class="twl-footer-top"><a class="twl-footer-brand" href="https://trainwrecklabs.com" target="_blank" rel="noopener noreferrer"><img src="/_build/assets/trainwreck-AQVKPIcY.png" alt width="24" height="24"><span><span data-hk="000000000100042301" data-t-key="footer.0">by Trainwreck Labs</span></span></a><nav class="twl-footer-social" aria-label="Social links"><a href="https://discord.gg/Xpyy8dCr9g" target="_blank" rel="noopener noreferrer"><img class="twl-footer-social-icon" src="data:image/svg+xml,%3csvg%20width='129'%20height='100'%20viewBox='0%200%20129%20100'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20clip-path='url(%23clip0_24_2)'%3e%3cpath%20d='M108.976%208.3402C100.54%204.39282%2091.6145%201.58804%2082.4366%200C81.2933%202.06683%2079.9577%204.84673%2079.0365%207.05829C69.1411%205.57035%2059.3365%205.57035%2049.623%207.05829C48.7024%204.84724%2047.3366%202.06683%2046.1828%200C36.9958%201.58877%2028.063%204.4007%2019.6225%208.3608C2.8265%2033.7422%20-1.72677%2058.4925%200.549614%2082.8925C11.6898%2091.2116%2022.4858%2096.2653%2033.0999%2099.5724C35.7377%2095.9448%2038.0695%2092.1043%2040.0712%2088.0905C36.2603%2086.6396%2032.5864%2084.8516%2029.0933%2082.7477C30.0126%2082.0664%2030.9102%2081.3563%2031.7848%2080.6186C52.9516%2090.5191%2075.9506%2090.5191%2096.8652%2080.6186C97.7436%2081.3515%2098.6409%2082.0614%2099.5561%2082.7477C96.0574%2084.8571%2092.3767%2086.6487%2088.5582%2088.101C90.5712%2092.1312%2092.8989%2095.9754%2095.5295%2099.5824C106.154%2096.2759%20116.96%2091.2221%20128.1%2082.8925C130.771%2054.607%20123.537%2030.0839%20108.976%208.3402ZM42.9551%2067.8869C36.6009%2067.8869%2031.3898%2061.9548%2031.3898%2054.7312C31.3898%2047.5075%2036.4898%2041.5653%2042.9551%2041.5653C49.421%2041.5653%2054.6315%2047.497%2054.5205%2054.7312C54.5305%2061.9548%2049.421%2067.8869%2042.9551%2067.8869ZM85.6943%2067.8869C79.3401%2067.8869%2074.1295%2061.9548%2074.1295%2054.7312C74.1295%2047.5075%2079.229%2041.5653%2085.6943%2041.5653C92.1602%2041.5653%2097.3707%2047.497%2097.2597%2054.7312C97.2597%2061.9548%2092.1602%2067.8869%2085.6943%2067.8869Z'%20fill='black'%20/%3e%3c/g%3e%3cdefs%3e%3cclipPath%20id='clip0_24_2'%3e%3crect%20width='128.65'%20height='100'%20fill='white'%20/%3e%3c/clipPath%3e%3c/defs%3e%3c/svg%3e" alt width="16" height="16"><span><span data-hk="000000000100042302" data-t-key="footer.1">Join our Discord server</span></span></a><!--$--><!--/--></nav></div><nav class="twl-footer-navigation" aria-label="Footer navigation"><div class="twl-footer-page-links"><!--$--><a data-hk="000000000100042303" href="/" class="twl-footer-link  ">Home</a><a data-hk="000000000100042304" href="/instructions" class="twl-footer-link  ">Instructions</a><a data-hk="000000000100042305" href="/faq" class="twl-footer-link  ">FAQ</a><a data-hk="000000000100042306" href="/about" class="twl-footer-link  ">About</a><a data-hk="000000000100042307" href="/contact" class="twl-footer-link  ">Contact</a><a data-hk="000000000100042308" href="/profile" class="twl-footer-link  ">Profile</a><a data-hk="000000000100042309" href="/privacy-policy" class="twl-footer-link  ">Privacy</a><!--/--><!--$--><span data-hk="00000000010004230a100" data-ccpa-link="1" class="twl-footer-consent"></span><div data-hk="00000000010004230a101" id="ncmp-consent-link" class="twl-footer-consent"></div><!--/--></div><!--$--><!--/--></nav></div></footer><!--!$/e0000000001000420--></div></div></div></div><!--$--><!--/--></div><!--!$/e000000--></div><!--$--><script type="module" async src="/_build/assets/entry-client-ClHWkfVo.js"></script><!--/--></body></html><template id="000000000100042200000000"><div data-hk="00000000010004220000000001001" data-auth-game-board class="align-items-stretch flex w-full grow auto-rows-min flex-col items-start gap-6 sm:grid" style="grid-template-rows:6rem auto;grid-template-columns:1fr 1fr 1fr;height:650px"><div class="flex w-full items-center justify-around sm:block"><h2 class="font-header w-min px-1 text-center sm:w-fit sm:text-xl">Practice</h2><!--$--><form data-hk="0000000001000422000000000100200" class="sm:mt-1 sm:w-full"><!--$--><label data-hk="00000000010004220000000001002010" for="guess" style="font-style:italic"></label><!--/--><div class="flex w-fit space-x-2 dark:text-black"><input type="text" name="guess" class="shrink rounded border border-gray-600 bg-white p-1 px-1 disabled:bg-gray-200 dark:bg-stone-100 dark:disabled:bg-stone-400" required minlength="3" maxlength="15" placeholder=""><button type="submit" name="submitWord" class="rounded border border-black bg-white px-2 py-1 shadow-lg transition-all duration-300 hover:shadow-none disabled:shadow-none dark:bg-stone-100 dark:hover:bg-stone-600 dark:disabled:bg-stone-400">Add</button><!--$--><!--/--></div></form><!--/--></div><div class="col-span-2 col-start-2 row-span-2 row-start-1 w-full sm:h-full"><div data-hk="000000000100042200000000010030" class="h-112.5 max-h-200 border border-stone-700 bg-white sm:h-full dark:bg-stone-900"></div></div><div class="w-full space-y-4 sm:h-full sm:overflow-auto"><!--$--><!--/--><!--$--><div data-hk="0000000001000422000000000100503" class="space-y-5"><p>There are <b data-testid="words-on-board"><!--$-->2<!--/--> words</b> on the board.</p><!--$--><div data-hk="00000000010004220000000001005040" class="space-y-2"><p>The smallest gap between <span style="color:#0044CC">qualify</span> and <span style="color:#B2003C">gentleman</span> is</p><div class="flex justify-center"><div data-hk="000000000100042200000000010050410" class="grid w-fit grid-cols-4 text-center mx-auto bg-clip-border rounded-lg dark:bg-stone-900" style="grid-template-columns:1fr .25fr 1fr 1fr"><span data-hk="0000000001000422000000000100504110" style="borderColor:#555555;color:#555555" class="p-2 border-b-2 border-t-2 rounded-tl-lg rounded-bl-lg border-l-2">qualify</span><span data-hk="0000000001000422000000000100504111" style="borderColor:#555555;color:#555555" class="py-2 border-b-2 border-t-2">-</span><span data-hk="0000000001000422000000000100504112" style="borderColor:#555555;color:#555555" class="p-2 border-b-2 border-t-2">gentleman</span><span data-hk="0000000001000422000000000100504113" style="borderColor:#555555;color:#555555" class="p-2 border-b-2 border-t-2 rounded-tr-lg rounded-br-lg border-r-2">(<!--$-->0%<!--/-->)</span></div></div></div><!--/--><!--$--><!--/--></div><!--/--></div></div><!--!$--></template><script>$R[12]($R[6],$R[13]={gameId:0,gameType:"practice",playerId:"7fcb6802-0878-4a0c-8796-787223256cd6",twlId:"",authSaveRecoveryEnabled:!0,starters:$R[14]={tl:"qualify",br:"gentleman",similarity:0},words:$R[15]=[$R[16]={id:"node-qualify",label:"qualify",color:"#0044CC",similarities:$R[17]=[$R[18]={word:"gentleman",score:0}],fixed:$R[19]={x:!0,y:!0},degrees:$R[20]={tl:0,br:-1},x:-325,y:-216.66666666666666},$R[21]={id:"node-gentleman",label:"gentleman",color:"#B2003C",similarities:$R[22]=[$R[23]={word:"qualify",score:0}],fixed:$R[24]={x:!0,y:!0},degrees:$R[25]={tl:-1,br:0},x:325,y:216.66666666666666}],connections:$R[26]=[],isMobile:!1,settings:$R[27]={tlColour:$R[28]={name:"blue",logo:"#115CFF",gameplay:"#0044CC"},brColour:$R[29]={name:"red",logo:"#FF0303",gameplay:"#B2003C"},darkMode:!1,shareShortestPath:!1},practiceSession:$R[30]={playId:"6afc76b380acba07d4fe03d5",roundId:"4acedc8e-2fc8-4c81-93ce-98b848a516fc",revision:0,status:"in_progress"}});$df("000000000100042200000000");function $df(e,n,o,t){if(n=document.getElementById(e),o=document.getElementById("pl-"+e)){for(;o&&8!==o.nodeType&&o.nodeValue!=="pl-"+e;)t=o.nextSibling,o.remove(),o=t;_$HY.done?o.remove():o.replaceWith(n.content)}n.remove(),_$HY.fe(e)};$R[12]($R[8],$R[13]);$R[12]($R[10],!0);</script>

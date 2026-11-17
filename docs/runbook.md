@@ -24,3 +24,17 @@ git push
 - Run just before midnight UTC and you get the day that is ending. That is fine if it was not yet recorded. Run again after the rollover for the new day.
 
 `run-daily` will record the pair itself once it exists (S3); until then this is a manual daily step.
+
+## Smoke test
+
+Checks the Linxicon adapter against the live site (spec §3) on Practice Games only. It never touches the Daily. Results go in [`smoke-test.md`](smoke-test.md).
+
+```bash
+uv run smoke-test                                         # ~250 requests, ~5 min
+uv run smoke-test --day-old runs/smoke/<ts>/day_old.json  # at least 24 h later, from the same directory
+```
+
+- It plays on one fresh cookie (`runs/smoke/<ts>/jar.json`). It finds a winning bridge with the offline oracle (`update-semantics`), wins a round, retries it, fills a round to the 50-word cap to lose it, retries that, and retries 20 more times. It prints `PASS`/`FAIL` per check and exits non-zero if any fails.
+- Every raw response is saved to `runs/smoke/<ts>/responses/`. Those are the source for the test fixtures in `tests/fixtures/linxicon/`. Oracle scores are cached in `runs/smoke/oracle_cache.json` and shared by all runs, so a rerun costs fewer requests. `runs/` is not committed.
+- If no pair yields a bridge (`found a winning bridge` FAIL), the run tries up to 5 Practice pairs and stops trying new ones after 250 requests. Rerun it: the cache makes the next attempt cheaper.
+- It ends by leaving a round with one Placement and writing `day_old.json`. Run the `--day-old` check on that file a day later. It writes `day_old_result.json` next to it.

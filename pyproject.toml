@@ -10,6 +10,7 @@ dependencies = [
 
 [project.scripts]
 record-daily = "linxicon_agent.runner.record_daily:main"
+smoke-test = "linxicon_agent.adapter.smoke:main"
 
 [dependency-groups]
 dev = [

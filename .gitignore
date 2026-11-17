@@ -5,3 +5,4 @@ docs/*.pdf
 __pycache__/
 .venv/
 .pytest_cache/
+runs/

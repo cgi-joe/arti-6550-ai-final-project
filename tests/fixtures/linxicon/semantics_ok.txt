@@ -1,0 +1,1 @@
+;0x00000156;((self.$R=self.$R||{})["server-fn:0"]=[],($R=>$R[0]=[$R[1]={id:"ocean-water",from:"node-ocean",to:"node-water",color:"#555555",score:0.6},$R[2]={id:"river-water",from:"node-river",to:"node-water",color:"#555555",score:0.4818456686209671},$R[3]={id:"fire-water",from:"node-fire",to:"node-water",color:"#555555",score:0.4}])($R["server-fn:0"]))
