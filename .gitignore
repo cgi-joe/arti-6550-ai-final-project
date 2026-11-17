@@ -1,2 +1,7 @@
 # Course documents (kept local, not published)
 docs/*.pdf
+
+# Python
+__pycache__/
+.venv/
+.pytest_cache/

@@ -1,0 +1,24 @@
+[project]
+name = "linxicon-agent"
+version = "0.1.0"
+description = "An LLM + Jev agent that solves the word game Linxicon"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.28",
+]
+
+[project.scripts]
+record-daily = "linxicon_agent.runner.record_daily:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["linxicon_agent"]
