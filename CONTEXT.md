@@ -12,20 +12,20 @@ _Avoid_: Game backend, simulator (unless a simulated Environment is specifically
 Linxicon's fixed puzzle of the day, the same for every player. Scarce: one per day, so it is the shared test set across Players.
 _Avoid_: Daily puzzle, live game (both Game types are live)
 
-**Demo Game**:
-A randomly generated Linxicon puzzle from the site's demo mode. Plentiful, so it is used for volume and for building up knowledge.
-_Avoid_: Random game, practice game
+**Practice Game**:
+A randomly generated Linxicon puzzle from the site's Practice mode. Plentiful, so it is used for volume and for building up knowledge.
+_Avoid_: Demo Game, random game
 
-**Demo-train Set**:
-A fixed, recorded sequence of Demo Game pairs that agents play with their Knowledge Base on, to build it up before evaluation.
+**Practice-train Set**:
+A fixed, recorded sequence of Practice Game pairs that agents play with their Knowledge Base on, to build it up before evaluation.
 _Avoid_: Training data, warm-up games
 
-**Demo-eval Set**:
-A fixed, recorded set of Demo Game pairs, disjoint from the Demo-train Set, that every Player using it plays in the same order so results can be compared pair by pair.
+**Practice-eval Set**:
+A fixed, recorded set of Practice Game pairs, disjoint from the Practice-train Set, that every Player using it plays in the same order so results can be compared pair by pair.
 _Avoid_: Test set (unqualified: Daily Games are also a test set)
 
 **Warm-up Checkpoint**:
-A frozen copy of an agent's Knowledge Base taken after its first n Demo-train Set games.
+A frozen copy of an agent's Knowledge Base taken after its first n Practice-train Set games.
 _Avoid_: Snapshot (unqualified), epoch
 
 **Trace**:

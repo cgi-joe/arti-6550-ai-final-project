@@ -1,6 +1,6 @@
 # Linxicon Agent: Implementation Spec
 
-The build-ready spec for the Linxicon agent and its evaluation. Every design decision is locked; building is execution. Terms follow [`CONTEXT.md`](../CONTEXT.md). Each section gists a decision and links the ticket that holds its full detail and rationale — when the two disagree, the ticket wins.
+The build-ready spec for the Linxicon agent and its evaluation. Every design decision is locked; building is execution. Terms follow [`CONTEXT.md`](../CONTEXT.md). Each section gists a decision and links the ticket that holds its full detail and rationale — when the two disagree, the ticket wins. The closed decision tickets call Practice Games "Demo Games" (and Practice-train/-eval Sets "Demo-train/-eval"); the terms were renamed to match the site's own name and mean the same thing.
 
 Charted on the map [Wayfinder: Linxicon agent implementation spec](https://github.com/cgi-joe/linxicon_agent/issues/1). **Hard deadline: Dec 6, 2026.**
 
@@ -14,7 +14,7 @@ Charted on the map [Wayfinder: Linxicon agent implementation spec](https://githu
 
 ## 2. The game
 
-Link if Pair Score ≥ 0.3995; each word keeps its top-5 Links (older can be evicted); zero-link valid words stay on the Board; won when start and target connect; cap 50 Board words (48 Placements). Daily = fixed pair, Demo = random, both anonymous and automatable. Only today's Daily can be played — no archive. — [How does Linxicon decide whether a link is accepted?](https://github.com/cgi-joe/linxicon_agent/issues/2), [Can Linxicon be played programmatically, by 11 Players on the same Daily Game?](https://github.com/cgi-joe/linxicon_agent/issues/3), [Can past Daily Games still be played?](https://github.com/cgi-joe/linxicon_agent/issues/11)
+Link if Pair Score ≥ 0.3995; each word keeps its top-5 Links (older can be evicted); zero-link valid words stay on the Board; won when start and target connect; cap 50 Board words (48 Placements). Daily = fixed pair, Practice = random, both anonymous and automatable. Only today's Daily can be played — no archive. — [How does Linxicon decide whether a link is accepted?](https://github.com/cgi-joe/linxicon_agent/issues/2), [Can Linxicon be played programmatically, by 11 Players on the same Daily Game?](https://github.com/cgi-joe/linxicon_agent/issues/3), [Can past Daily Games still be played?](https://github.com/cgi-joe/linxicon_agent/issues/11)
 
 ## 3. Environment and Linxicon adapter
 
@@ -22,7 +22,7 @@ Thin `Environment` protocol (`start(game) → Observation`, `place(word) → Pla
 
 Adapter: `httpx`; server-function IDs discovered by name from `/_build/assets/*.js` (fail loudly if missing); seroval-literal decoder tested on recorded fixtures; `Origin: https://linxicon.com`; one persisted cookie jar per `(Player, gameType, gameId)`; ≥ 1 s per-Environment gap; idempotent retries reusing `idempotencyKey`. Crash → incident record, default resume from the saved jar. Human plays via CLI relay through the same Environment. — [What is the Environment interface, and how does the Linxicon adapter talk to the game?](https://github.com/cgi-joe/linxicon_agent/issues/6)
 
-**Smoke test** (S1) must confirm: `connections` covers every Board word; a finished game still renders its Board; same-cookie Demo retry works after a won and a lost round, 20 times in a row, and on a day-old round.
+**Smoke test** (S1) must confirm: `connections` covers every Board word; a finished game still renders its Board; same-cookie Practice retry works after a won and a lost round, 20 times in a row, and on a day-old round.
 
 ## 4. Jev scoring
 
@@ -36,21 +36,21 @@ Generators (k = 10 except (a)): (a) places 1 word; (b) proposes 10 and picks; (c
 
 ## 6. Knowledge Base
 
-Private per agent. Stores Pair Scores (all observed, with per-game `linked` flag) and invalid words. One append-only dated file per agent. Lookups `pair_score`, `known_partners`, `hub_words`, `is_invalid`. Writes only after a completed game; day d reads ≤ d−1. Four conditions from two switches (start snapshot × keep writing): off, Daily-learned, Demo-frozen, Demo + Daily. For (J) a known Pair Score overrides Jev; for (c) it is prompt-only. — [What does the Knowledge Base store, and how is it used?](https://github.com/cgi-joe/linxicon_agent/issues/8)
+Private per agent. Stores Pair Scores (all observed, with per-game `linked` flag) and invalid words. One append-only dated file per agent. Lookups `pair_score`, `known_partners`, `hub_words`, `is_invalid`. Writes only after a completed game; day d reads ≤ d−1. Four conditions from two switches (start snapshot × keep writing): off, Daily-learned, Practice-frozen, Practice + Daily. For (J) a known Pair Score overrides Jev; for (c) it is prompt-only. — [What does the Knowledge Base store, and how is it used?](https://github.com/cgi-joe/linxicon_agent/issues/8)
 
 ## 7. Evaluation protocol
 
 - **Roster** (11 Players on each Daily Game): (a), (b), (c) × 4 KB conditions, (J) × 4 KB conditions, human.
 - **Placement Budget** 48. Statuses `won` / `budget-lost` / `game-cap-lost`.
-- **Demo-train Set** 100 pairs played by (c) and (J) with KB on; **Warm-up Checkpoints** at 5, 10, 20, 25, 50, 75, 100. Daily Demo-frozen uses **Checkpoint 25**; Demo + Daily starts from a copy.
-- **Demo-eval Set** 20 pairs: KB-off ladder ((a), (b), (c)-off, (J)-off) and every Checkpoint × {(c), (J)} frozen. No human on Demo Games.
-- Shared Demo pairs via same-cookie retry; if the smoke test fails, fresh unpaired pairs and unpaired statistics.
-- **Pilot**: 5 Demo Games (outside both sets) with (c)-off and (J)-off; may only adjust budget, τ or set sizes. No λ/τ grid search. Plus a **repeat check**: (a) and (b) each play the same 3 Practice pairs 5 times (same-cookie retry), so the report can give within-pair variance, i.e. how much of the spread is the model's sampling rather than pair difficulty.
+- **Practice-train Set** 100 pairs played by (c) and (J) with KB on; **Warm-up Checkpoints** at 5, 10, 20, 25, 50, 75, 100. Daily Practice-frozen uses **Checkpoint 25**; Practice + Daily starts from a copy.
+- **Practice-eval Set** 20 pairs: KB-off ladder ((a), (b), (c)-off, (J)-off) and every Checkpoint × {(c), (J)} frozen. No human on Practice Games.
+- Shared Practice pairs via same-cookie retry; if the smoke test fails, fresh unpaired pairs and unpaired statistics.
+- **Pilot**: 5 Practice Games (outside both sets) with (c)-off and (J)-off; may only adjust budget, τ or set sizes. No λ/τ grid search. Plus a **repeat check**: (a) and (b) each play the same 3 Practice pairs 5 times (same-cookie retry), so the report can give within-pair variance, i.e. how much of the spread is the model's sampling rather than pair difficulty.
 - **Daily ops**: record pair after 00:00 UTC → human plays → `run-daily` runs the 10 agents in parallel behind a global ~2–3 req/s limit; agents may run first but stay silent until `--human-done`. A missed day is missing for everyone.
 - **Trace**: one JSONL per (Player, Game) + run manifest; event lines `game_start`, `turn`, `placement`, `incident`, `game_end`.
 - **Metrics**: solve rate (Wilson 95% CI), Placements per game (solved-only and all-with-unsolved-at-48), Chain length (solved), cost and latency (agents). Paired McNemar/sign and Wilcoxon tests reported as effect sizes with CIs.
 - **Report artifacts**: generator ladder; KB grid; (c) vs (J); KB effect by hint kind; cost/latency; learning curves; failure cases with Board renders; optional calibration figure.
-- **HTML harness** (milestone 2): play → viewer → compare. Milestone 1 uses the CLI relay.
+- **HTML harness** (milestone 2): control panel → play → viewer → compare. The control panel is the browser front end for operator commands (record the Daily pair, `run-daily`, `--human-done`, and others as they land); the commands stay the source of truth. Milestone 1 uses the CLI relay and the commands directly.
 
 — [How are all 11 Players run, measured, and compared?](https://github.com/cgi-joe/linxicon_agent/issues/10)
 
@@ -58,13 +58,13 @@ Private per agent. Stores Pair Scores (all observed, with per-game `linked` flag
 
 — [How is the spec sliced into build tickets, and what ships first?](https://github.com/cgi-joe/linxicon_agent/issues/12)
 
-- **Roster freeze**: all 10 Roster agents' configs and commit are frozen at the **first agent Daily run** (one freeze, recorded in the manifest), including the 4 Demo-KB agents that play their first Daily later (Checkpoint 25 is data, not config). A frozen Roster agent is never changed. A promising variant may only **join** the Roster as a new Player from that day on, flagged with its fewer days. Before the freeze, trials are how λ, τ and prompts get tuned.
-- **Trial Agents**: any agent configuration outside the Roster, defined in TOML, often forked from a Roster agent. Run with `run-trial --player <toml> --games demo:N | demo-train:i..j --kb none | ro:<snapshot> | fork:<snapshot>`.
+- **Roster freeze**: all 10 Roster agents' configs and commit are frozen at the **first agent Daily run** (one freeze, recorded in the manifest), including the 4 Practice-KB agents that play their first Daily later (Checkpoint 25 is data, not config). A frozen Roster agent is never changed. A promising variant may only **join** the Roster as a new Player from that day on, flagged with its fewer days. Before the freeze, trials are how λ, τ and prompts get tuned.
+- **Trial Agents**: any agent configuration outside the Roster, defined in TOML, often forked from a Roster agent. Run with `run-trial --player <toml> --games practice:N | practice-train:i..j --kb none | ro:<snapshot> | fork:<snapshot>`.
   - Output under `runs/trials/<name>/`; Traces and manifest carry `trial: true`; analysis excludes them by default.
   - KB: none, read-only view of any snapshot (Warm-up Checkpoint or a Roster KB as of day d), or a fork (a copy the trial reads and writes in its own file). Roster KB files are opened read-only by trial code; a trial can never write one.
-  - Games: fresh random Demo pairs or Demo-train pairs. **Demo-eval is refused** (it is the held-out yardstick, and its pairs replay on the Roster's shared cookie).
+  - Games: fresh random Practice pairs or Practice-train pairs. **Practice-eval is refused** (it is the held-out yardstick, and its pairs replay on the Roster's shared cookie).
 - **Audit flags** (bug reproduction, overfitting checks):
-  - `--audit-eval` lets a trial play Demo-eval pairs **only after the Demo-eval Set is closed** (a marker written once every Roster Demo-eval run has completed); refuses before that.
+  - `--audit-eval` lets a trial play Practice-eval pairs **only after the Practice-eval Set is closed** (a marker written once every Roster Practice-eval run has completed); refuses before that.
   - `--allow-daily` lets a trial play today's Daily **only after the Roster has finished the day and `--human-done` is set**.
   - Both tag Traces and manifest `audit: true` (excluded from analysis by default) and auto-append to the **audit register** `runs/audits.md` (date, config, purpose). The report lists every audit run.
 - **Spend ledger**: one ledger file records every OpenRouter call's cost by run. Separate caps: **trials (incl. audits) $5 total**, Roster runs the evaluation budget. The spend guard stops a run that would exceed its cap.
@@ -80,7 +80,7 @@ linxicon_agent/
   jev/        # Jev client, calibration map
   kb/         # Knowledge Base store, lookups, snapshots
   trace/      # Trace writer, manifest, ledger
-  runner/     # run-daily, run-demo, run-trial, CLI relay, spend guard, config (TOML)
+  runner/     # run-daily, run-practice, run-trial, CLI relay, spend guard, config (TOML)
   harness/    # HTML play / viewer / compare (milestone 2)
   analysis/   # metrics, statistics, report artifacts
 ```
@@ -98,19 +98,19 @@ Each slice is sized for one agent session, built by a Claude session in its own 
 | [S4](https://github.com/cgi-joe/linxicon_agent/issues/17) | **Turn loop core**: OpenRouter client, rules card + state prompt, Anchor Pair, filtering, generators (a), (b) | S2 interface (on Fake) | 1 |
 | [S5](https://github.com/cgi-joe/linxicon_agent/issues/18) | **Jev + V**: Jev client, isotonic calibration map, V/τ selection + regeneration, generators (c), (J) | S4 | 1 |
 | [S6](https://github.com/cgi-joe/linxicon_agent/issues/19) | **Knowledge Base**: store, lookups, switches, prompt KB block, date filter | S4 (prompt hook) | 1 |
-| [S6b](https://github.com/cgi-joe/linxicon_agent/issues/20) | **Trial runner**: `run-trial`, Trial Agent TOML, KB none/ro/fork, Demo-eval refusal, audit flags + register, trial spend cap; runbook trial section | S3, S6 | 1 |
-| [S7](https://github.com/cgi-joe/linxicon_agent/issues/21) | **Pilot**: 5 Demo Games with (c)-off and (J)-off via `run-trial`. **Gate: must pass before any agent plays a Daily.** | S1 smoke, S5, S6b | 1 |
-| [S8](https://github.com/cgi-joe/linxicon_agent/issues/22) | **Demo-train → Checkpoint 25**: record/replay Demo-train Set, Warm-up Checkpoints | S6, S7 | 1 |
+| [S6b](https://github.com/cgi-joe/linxicon_agent/issues/20) | **Trial runner**: `run-trial`, Trial Agent TOML, KB none/ro/fork, Practice-eval refusal, audit flags + register, trial spend cap; runbook trial section | S3, S6 | 1 |
+| [S7](https://github.com/cgi-joe/linxicon_agent/issues/21) | **Pilot**: 5 Practice Games with (c)-off and (J)-off via `run-trial`. **Gate: must pass before any agent plays a Daily.** | S1 smoke, S5, S6b | 1 |
+| [S8](https://github.com/cgi-joe/linxicon_agent/issues/22) | **Practice-train → Checkpoint 25**: record/replay Practice-train Set, Warm-up Checkpoints | S6, S7 | 1 |
 | — | **Milestone 1 = all 11 Roster Players play a Daily Game** | | |
-| [S9](https://github.com/cgi-joe/linxicon_agent/issues/23) | Demo-train to 100 + Demo-eval runs (warm-up curve, generator ladder); writes the Demo-eval closed marker | S8 | 2 |
-| [S10](https://github.com/cgi-joe/linxicon_agent/issues/24) | HTML harness: play | S2 | 2 |
+| [S9](https://github.com/cgi-joe/linxicon_agent/issues/23) | Practice-train to 100 + Practice-eval runs (warm-up curve, generator ladder); writes the Practice-eval closed marker | S8 | 2 |
+| [S10](https://github.com/cgi-joe/linxicon_agent/issues/24) | HTML harness: control panel + play | S2 | 2 |
 | [S11](https://github.com/cgi-joe/linxicon_agent/issues/25) | HTML harness: viewer | S10 | 2 |
 | [S12](https://github.com/cgi-joe/linxicon_agent/issues/26) | HTML harness: compare | S11 | 2 |
 | [S13](https://github.com/cgi-joe/linxicon_agent/issues/27) | Analysis: metrics, Wilson CIs, paired tests, the 8 report artifacts | Traces | 2 |
 
 Parallel tracks follow the dependency edges: **S0 ∥ S1** first; once S2 lands, **S3 ∥ S4 ∥ S10**; once S4 lands, **S5 ∥ S6** (and S11–S13 alongside).
 
-**Staggered first Daily**: don't wait for all 11. As soon as S3 exists, the human plays Dailies on the CLI relay. Once the pilot passes, 7 Players play each Daily — (a), (b), (c)-off, (J)-off, Daily-learned (c) and (J) (they start empty), and the human. The 4 Demo-KB agents join on the first day Checkpoint 25 exists. Paired tests use the days both Players share.
+**Staggered first Daily**: don't wait for all 11. As soon as S3 exists, the human plays Dailies on the CLI relay. Once the pilot passes, 7 Players play each Daily — (a), (b), (c)-off, (J)-off, Daily-learned (c) and (J) (they start empty), and the human. The 4 Practice-KB agents join on the first day Checkpoint 25 exists. Paired tests use the days both Players share.
 
 **Targets** (targets, not hard gates):
 
@@ -120,7 +120,7 @@ Parallel tracks follow the dependency edges: **S0 ∥ S1** first; once S2 lands,
 | Nov 18 | Human on the CLI relay |
 | Nov 20 | 7 Players on a Daily (Roster freeze) |
 | Nov 22 | All 11 on a Daily |
-| Nov 30 | HTML harness and Demo-eval runs done |
+| Nov 30 | HTML harness and Practice-eval runs done |
 | Dec 1–5 | Analysis and report |
 
 ## 11. Reserve fallback and out of scope
