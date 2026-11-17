@@ -69,7 +69,8 @@ def test_generator_a_finishes_a_game_and_records_each_turn(tmp_path):
     assert request["provider"]["require_parameters"] is True
     assert request["response_format"]["type"] == "json_schema"
     assert request["response_format"]["json_schema"]["strict"] is True
-    assert request["temperature"] == 0.7
+    assert "temperature" not in request  # no Haiku 5.5 endpoint accepts it
+    assert turns[0]["llm"]["temperature"] == "model default"
 
 
 def test_generator_b_places_its_own_pick_without_topping_up_filtered_candidates(tmp_path):
@@ -105,7 +106,7 @@ def test_empty_first_batch_regenerates_once_and_accounts_for_both_calls(tmp_path
     assert turn["llm"]["prompt_tokens"] == 200
     assert turn["llm"]["completion_tokens"] == 40
     assert turn["llm"]["cost_usd"] == 0.00004
-    assert [r["temperature"] for r in model.requests] == [0.7, 1.0]
+    assert all("temperature" not in r for r in model.requests)
     assert "on_board" in model.requests[1]["messages"][-1]["content"]
 
 

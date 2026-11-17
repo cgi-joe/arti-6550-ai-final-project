@@ -83,8 +83,7 @@ class Agent:
         try:
             for batch in range(2):
                 try:
-                    completion = self.client.complete(prompt, output_schema(self.generator),
-                                                      temperature=0.7 if batch == 0 else 1.0)
+                    completion = self.client.complete(prompt, output_schema(self.generator))
                 except OpenRouterError as exc:
                     if exc.usage is not None:
                         calls.append(exc.usage)
@@ -150,7 +149,8 @@ class Agent:
                        kb_hint=None,
                        attempts=attempts,
                        regenerated=batch == 1,
-                       llm={**usage, "calls": calls, "usage_complete": usage_complete})
+                       llm={**usage, "calls": calls, "usage_complete": usage_complete,
+                            "temperature": "model default"})
 
 
 def play_game(env: Environment, game: Game, agent: Agent, trace: TraceWriter, *,
