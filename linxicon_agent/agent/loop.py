@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from linxicon_agent.agent.openrouter import OpenRouterClient, OpenRouterError
 from linxicon_agent.agent.prompts import board_state, messages, output_schema, ranked_anchors
+from linxicon_agent.agent.value import LAMBDA, TAU, side_p, value
 from linxicon_agent.env.environment import Environment, Game, Observation, Placement
 from linxicon_agent.env.rules import WORD_RE
+from linxicon_agent.jev.calibration import CalibrationMap
+from linxicon_agent.jev.client import JevClient, JevError
 from linxicon_agent.trace.trace import TraceWriter
 
 
@@ -26,12 +30,16 @@ def _parse(content: str, generator: str) -> dict[str, Any]:
     count = 1 if generator == "a" else 10
     if not isinstance(candidates, list) or len(candidates) != count:
         raise ValueError(f"Expected exactly {count} Candidates")
+    fields = {"word", "intended_links"} | ({"p_start", "p_target"} if generator == "c" else set())
     for candidate in candidates:
-        if (not isinstance(candidate, dict) or set(candidate) != {"word", "intended_links"}
+        if (not isinstance(candidate, dict) or set(candidate) != fields
                 or not isinstance(candidate["word"], str)
                 or not isinstance(candidate["intended_links"], list)
                 or any(not isinstance(w, str) for w in candidate["intended_links"])):
-            raise ValueError("Each Candidate needs a word and an intended_links array of words")
+            raise ValueError("Each Candidate needs " + ", ".join(sorted(fields)))
+        if generator == "c" and any(type(candidate[k]) not in (int, float) or not 0 <= candidate[k] <= 1
+                                    for k in ("p_start", "p_target")):
+            raise ValueError("p_start and p_target must be probabilities from 0 to 1")
     if generator == "b" and not isinstance(output["pick"], str):
         raise ValueError("pick must be a Candidate word")
     return output
@@ -39,17 +47,69 @@ def _parse(content: str, generator: str) -> dict[str, Any]:
 
 class Agent:
     def __init__(self, client: OpenRouterClient, *, generator: str,
-                 is_invalid: Callable[[str], bool] | None = None) -> None:
-        if generator not in ("a", "b"):
-            raise ValueError("S4 supports generators a and b")
+                 is_invalid: Callable[[str], bool] | None = None,
+                 jev: JevClient | None = None, calibration: CalibrationMap | None = None,
+                 lam: float = LAMBDA, tau: float = TAU) -> None:
+        if generator not in ("a", "b", "c", "J"):
+            raise ValueError(f"Unknown generator {generator!r}")
+        if generator == "J" and (jev is None or calibration is None):
+            raise ValueError("Generator J needs a Jev client and a calibration map")
+        if generator == "J" and calibration.model != jev.model:
+            raise ValueError(f"Calibration map is for {calibration.model}, not {jev.model}")
         self.client, self.generator = client, generator
         self.is_invalid = is_invalid
+        self.jev, self.calibration, self.lam, self.tau = jev, calibration, lam, tau
         self.reset()
 
     def reset(self) -> None:
         self._anchor: tuple[str, str] | None = None
         self._stagnant = 0
         self._last_placement = 0
+        self._jev_cache: dict[tuple[str, str], float] = {}
+
+    def _jev_p(self, words: list[str], board_words: list[str], calls: list[dict[str, Any]]) -> None:
+        """Fill the Game's cache with raw p for every (Board word, Candidate) pair, one request per Board word."""
+        todo = {w: [c for c in words if (w, c) not in self._jev_cache] for w in board_words}
+        todo = {w: cs for w, cs in todo.items() if cs}
+
+        def one(board_word: str) -> tuple[str, list[str], dict[str, float] | None, Exception | None]:
+            try:
+                p, usage = self.jev.link_p(board_word, todo[board_word])
+                calls.append(usage)
+                return board_word, todo[board_word], p, None
+            except JevError as exc:
+                if exc.usage is not None:
+                    calls.append(exc.usage)
+                else:
+                    self._jev_usage_complete = False
+                return board_word, todo[board_word], None, exc
+
+        with ThreadPoolExecutor(max_workers=max(len(todo), 1)) as pool:
+            results = list(pool.map(one, todo))
+        for board_word, _, p, exc in results:
+            if exc is not None:
+                raise exc
+            for c, v in p.items():
+                self._jev_cache[(board_word, c)] = v
+
+    def _score(self, current: list[dict[str, Any]], state: dict[str, Any], calls: list[dict[str, Any]]) -> None:
+        """Add P_S, P_T, m_S, m_T and V to each surviving Candidate; for (J) also p_raw and p.
+        (c) reports P_S and P_T itself and uses m ≈ P."""
+        survivors = [c for c in current if c["filter_reason"] is None]
+        if self.generator == "c":
+            for c in survivors:
+                c["P_S"] = c["m_S"] = c["p_start"]
+                c["P_T"] = c["m_T"] = c["p_target"]
+                c["V"] = value(c["P_S"], c["P_T"], c["m_S"], c["m_T"], self.lam)
+            return
+        sides = state["start_side"] + state["target_side"]
+        self._jev_p([c["word"] for c in survivors], sides, calls)
+        for c in survivors:
+            c["p_raw"] = {w: self._jev_cache[(w, c["word"])] for w in sides}
+            c["p"] = {w: self.calibration(v) for w, v in c["p_raw"].items()}
+            c["P_S"], c["m_S"] = side_p(c["p"], state["start_side"])
+            c["P_T"], c["m_T"] = side_p(c["p"], state["target_side"])
+            c["V"] = value(c["P_S"], c["P_T"], c["m_S"], c["m_T"], self.lam)
 
     def choose(self, obs: Observation, trace: TraceWriter) -> str:
         state = board_state(obs)
@@ -73,6 +133,8 @@ class Agent:
         prompt = messages(state, self.generator)
         candidates = []
         calls = []
+        jev_calls: list[dict[str, Any]] = []
+        self._jev_usage_complete = True
         attempts = []
         selected = None
         requested_pick = None
@@ -125,6 +187,28 @@ class Agent:
                                     "filter_reason": reason, "batch": batch})
                 candidates.extend(current)
                 survivors = [c["word"] for c in current if c["filter_reason"] is None]
+                if self.generator in ("c", "J"):
+                    if survivors:
+                        self._score(current, state, jev_calls)
+                        best = max((c for c in current if c["filter_reason"] is None), key=lambda c: c["V"])
+                        if best["V"] >= self.tau:
+                            selected, selection_reason = best["word"], "best_value"
+                            return selected
+                    if batch == 1:
+                        scored = [c for c in candidates if c["filter_reason"] is None]
+                        if scored:
+                            selected = max(scored, key=lambda c: c["V"])["word"]
+                            selection_reason = "best_of_both"
+                            return selected
+                    else:
+                        prompt = messages(state, self.generator) + [{
+                            "role": "user", "content": ("No Candidate reached the value threshold. " if survivors
+                                                        else "No Candidate survived. ")
+                            + "Propose different words. " + json.dumps([
+                                {"word": c["word"], "V": c["V"]} if c["filter_reason"] is None
+                                else {"word": c["word"], "filter_reason": c["filter_reason"]} for c in current]),
+                        }]
+                        continue
                 if survivors:
                     pick = output.get("pick", "").strip().lower()
                     requested_pick = pick if self.generator == "b" else None
@@ -150,7 +234,13 @@ class Agent:
                        attempts=attempts,
                        regenerated=batch == 1,
                        llm={**usage, "calls": calls, "usage_complete": usage_complete,
-                            "temperature": "model default"})
+                            "temperature": "model default"},
+                       **({"jev": {"input_tokens": sum(c["input_tokens"] for c in jev_calls),
+                                   "cost_usd": sum(c["cost_usd"] for c in jev_calls),
+                                   "latency_ms": sum(c["latency_ms"] for c in jev_calls),
+                                   "calls": jev_calls, "usage_complete": self._jev_usage_complete,
+                                   "calibration_sha256": self.calibration.sha256}}
+                          if self.generator == "J" else {}))
 
 
 def play_game(env: Environment, game: Game, agent: Agent, trace: TraceWriter, *,

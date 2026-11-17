@@ -101,12 +101,60 @@ Each `turn` records the Anchor Pair, raw and normalized Candidates, intended
 Links, filter reasons, batch numbers, requested pick, selected word, output
 errors, regeneration, and per-call plus total LLM billing and latency.
 The following `placement` event records the Links actually added and evicted.
-Jev scoring, value selection, Knowledge Base hints, and runner commands belong
+Knowledge Base hints and runner commands belong
 to their subsequent slices.
+
+## Generators (c) and (J)
+
+Both propose ten Candidates and place the one with the highest value
+V = P_S·P_T + λ(P_S·m_T + P_T·m_S), with λ = 0.5 and τ = 0.25 by default
+(`Agent(..., lam=, tau=)`). They differ only in where the probabilities come from.
+
+- **(c)** adds `p_start` and `p_target` to each Candidate: its own probability of
+  Linking to at least one Start Side word and one Target Side word. Code uses
+  P_S = m_S = `p_start` and P_T = m_T = `p_target`. It makes no Jev calls.
+- **(J)** asks Jev `typesafe/jev-1.14-20261014` the `turn_batched` question from
+  issue #7: one request per Start Side and Target Side word, sent in parallel, with
+  state `{board_word, candidates}`. Floating words are not scored. Raw p goes through
+  the calibration map. P_S = 1 − ∏(1 − p) over a Side, and m_S is the highest p.
+  Answers are cached per (Board word, Candidate) for the Game, so a repeated
+  Candidate costs nothing. The calibration map must be for the Jev client's model.
+
+```python
+from linxicon_agent.jev.calibration import CalibrationMap
+from linxicon_agent.jev.client import JevClient
+from linxicon_agent.jev.fit import map_path
+
+with OpenRouterClient() as llm, JevClient() as jev:
+    agent = Agent(llm, generator="J", jev=jev, calibration=CalibrationMap.load(map_path()))
+```
+
+If the best surviving Candidate has V ≥ τ, it is placed (`selection_reason="best_value"`).
+Otherwise the one regeneration runs. Its prompt lists the first batch with each word's
+V or filter reason. After that, the best Candidate across both batches is placed
+(`"best_of_both"`); the agent never quits early. Each scored Candidate in the Trace
+carries P_S, P_T, m_S, m_T and V, and for (J) also `p_raw` and calibrated `p` per Side
+word. A (J) turn adds a `jev` block: input tokens, cost, summed call latency, each
+call's billing, `usage_complete`, and the map's `calibration_sha256`.
+`JevClient` takes the same `before_call` and `on_usage` hooks as `OpenRouterClient`.
+A Jev failure stops the turn like an LLM API failure: an incident and no Placement.
+The Decisions API has no sampling parameters, so none are sent.
+
+### Calibration map
+
+`uv run fit-calibration` fits the map on the prototype's 36 labeled turns
+(`data/calibration/oracle_turns.jsonl`, 724 unique pairs, 263 Links). It is an
+isotonic (pool-adjacent-violators) fit of the oracle Link outcome on raw p, applied
+piecewise-linearly and flat outside the fitted range. The first run asked Jev 108
+batched requests ($0.0095) and saved them to
+`data/calibration/typesafe_jev-1.14-20261014.answers.jsonl`. A rerun refits from
+those saved answers at no cost. The map file records the model, the pair count and
+a `source_sha256` of its inputs. Its own SHA-256 goes into every (J) turn.
+A new Jev model needs a new map: delete nothing; run `fit-calibration --model <id>`.
 
 ## Verification
 
-`uv run pytest tests/test_agent.py tests/test_openrouter.py` runs complete Fake
+`uv run pytest tests/test_agent.py tests/test_openrouter.py tests/test_value_agents.py` runs complete Fake
 Games through the real Agent and OpenRouter client with deterministic HTTP
 responses. It makes no live API calls and needs no credentials. The suite covers
 both baselines, filtering precedence, regeneration, Anchor Pair switching,
