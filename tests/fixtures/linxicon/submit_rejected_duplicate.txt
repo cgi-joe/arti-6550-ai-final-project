@@ -1,0 +1,1 @@
+;0x00000072;((self.$R=self.$R||{})["server-fn:0"]=[],($R=>$R[0]={kind:"rejected",reason:"duplicate_word"})($R["server-fn:0"]))

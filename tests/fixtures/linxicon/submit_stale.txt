@@ -1,0 +1,1 @@
+;0x0000008b;((self.$R=self.$R||{})["server-fn:0"]=[],($R=>$R[0]={kind:"stale",playId:"6afc6b5e80acba07d4fe02bf",currentRevision:1})($R["server-fn:0"]))

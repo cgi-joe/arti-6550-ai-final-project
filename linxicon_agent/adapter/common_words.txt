@@ -1,0 +1,95 @@
+# Common English words for the smoke test's bridge search and filler Placements.
+# The first block is hand-picked concrete nouns; the second adds the most frequent
+# base-form words from wordfreq's English list (also in /usr/share/dict), because
+# Practice pairs are general vocabulary (e.g. though/growth, host/significant).
+air animal answer apple arm army art baby back ball band bank bar base bath battle beach bear beauty bed beer bell bird birth black blood blue board boat body bone book border bottle box boy brain bread break bridge brother brown building burn bus business butter cake call camera camp car card care carry case castle cat cause cell center chair chance change chicken child church circle city class clean clock cloud club coal coast coat coffee cold college color company computer contract cook copy corn cost cotton country court cover cow crime crowd cup cut dance danger dark daughter day dead death debt decision deep desert design desk dinner dirt doctor dog dollar door dream dress drink drive drug dust duty earth east egg election energy engine evening event exam eye face factory fall family farm father fear field fight film finger fire fish flag flight floor flower fly food foot force forest friend fruit fuel game garden gas gate gift girl glass god gold grass green ground group gun hair hall hand happy hat head health heart heat heaven hell hill history hole holiday home horse hospital hot hotel hour house hunger husband ice idea island job journey judge juice key kid king kitchen knife lady lake land language law lawyer leader leaf leg letter library life light line lion lip list love luck lunch machine magic mail man map market marriage meal meat medicine meeting memory metal milk mind minute mirror money monkey month moon morning mother mountain mouse mouth movie music nation nature neck needle network news night noise north nose number nurse ocean office oil opinion orange page pain paint paper parent park party peace pen pencil people pepper person phone piano picture pig pipe plane planet plant plastic plate player poem poet police politics pool power prayer president price prison prize problem program queen question rain reason record religion report rest rice rich river road rock roof room root rope rose rule salt sand school science sea season seat secret seed sense shadow shape sheep ship shirt shoe shop shoulder silver singer sister skin sky sleep smell smile smoke snake snow soap soldier son song soul sound soup south space speech speed spirit sport spring square stage star station steel stick stone storm story street student sugar summer sun supper sweet table tail tax tea teacher team tear teeth temple test theater thief thought throat thunder ticket tiger time tongue tool tooth top town toy trade train tree truck truth union university valley victory village voice wall war watch water wave weather wedding week weight west wheel whale wife wind window wine winter wire woman wood wool word work world worm writer yard year youth
+ability accident account action activity actor adult advice agent agreement alarm album alcohol angle anger ankle apartment area argument arrival article artist attack audience author average baker balance balloon basket battery beef belt bicycle bill birthday blade blanket bomb bonus border boss bowl branch brick bride brush bubble budget bullet cabin cable camel candle canvas captain carbon career carpet cash ceiling chain chalk champion channel chapter charity cheese chess chest chocolate circus citizen clay climate cloth coach coin comedy concert contest corner cotton cousin crew crown crystal culture curtain customer cycle dairy data dentist diamond diet dinosaur disease dragon drama drum eagle economy edge editor engineer error exercise farmer feather fence festival fever fiction flame flood flour forge fork fortune fountain fox frog frost funeral furniture galaxy garage garlic gear ghost giant glove goal goat grain grape guitar hammer harbor harvest hero highway honey horn hunter insect iron jacket jail jewel jungle kingdom ladder lamp lantern laser lemon lesson liberty lobster lock lord magnet mammal manager marble medal melody merchant message milk miner mineral miracle model motor muscle museum mystery needle nest novel nut oak orbit oven owl oxygen palace parrot passenger pasta peach pearl pilot pirate planet pocket poison potato pottery priest prince puzzle pyramid rabbit radio rail razor recipe reptile ribbon rifle robot rocket sail sailor salad satellite sauce scale scarf sculpture shark shell shield signal skeleton skull slave soccer sock sofa spider spoon stadium stamp statue storm sugar suit sword symbol tank tent thread throne tide tomato tower tractor traffic tunnel umbrella vaccine vampire vessel violin volcano wallet weapon wheat wing witch wolf zebra
+able about above abuse accept access across act active actual add addition additional address
+administration advance advantage affect afraid after afternoon again against age agency ago agree
+ahead aid aircraft airport alive all allow almost alone along already also alternative although
+always amazing among amount analysis ancient and angry annual another anti any anymore anyone
+anything anyway anywhere apart app appeal appear appearance application applied appointed appreciate
+approach appropriate approximately are around aside ask ass assembly assistance assistant
+association attempt attention attorney august authority available avoid award aware away awesome
+background bad bag basic basically basis bay beat beautiful became because become been before began
+begin behavior behind believe below benefit best bet better between beyond big bigger biggest
+billion bit bitch blame block blog blow bob bond born both bottom bought boyfriend brand breakfast
+bright bring broke broken brought build built busy but buy came campaign can cancer candidate cannot
+capable capacity capital careful carried cast catch caught cent central century certain chairman
+challenge character charge cheap check chief children china choice choose chosen civil claim classic
+clear click close closer code collection combination come comfortable command comment commercial
+commission committee common communication community competition complete complex concept concern
+condition conference confidence conflict congress connection conservative consider construction
+contact content context continue control conversation cool core corporate correct could council
+count county couple course coverage crazy cream create creative credit criminal crisis critical
+cross cultural current cute dad daily damage damn dangerous date deal dear debate decide defense
+degree demand democratic department description desire despite determine develop development device
+dick did die difference different difficult digital direct direction director discuss discussion
+display distance distribution district division domestic don done double doubt down download draft
+draw driver drop drunk dry dude due during each earlier easier easily eastern easy eat economic
+edition education educational effect effective effort eight either electric else email emergency
+emotional end enemy enjoy enough ensure enter entertainment entire entry environment environmental
+episode equal equipment era escape especially essential estate etc even eventually ever every
+everybody everyone everything everywhere evidence evil example excellent except exchange excited
+executive exist expect expensive experience explain express extra extreme facility fact factor fail
+failure fair faith fake false familiar famous fan fantastic far fashion fast faster fat fault
+favorite feature federal feel feet fell fellow felt female few fifth figure file fill final finance
+financial find fine finish firm first fit five fix flat flow focus follow football for foreign
+forever forget forgot form former forward found foundation four fourth frank free freedom french
+fresh from front fuck full fully fun function fund funny further future gain gave gay general
+generation get girlfriend give given glad global goes going golden gone gonna good google got gotta
+government governor grade grand grant great greater greatest grew grow grown growth guard guess
+guide guilty guy had half handle hang happen hard harry has hate have healthy hear heard heavy held
+hello help her here herself hey high higher highest him himself his historical hit hold holy honest
+honor hope host how however huge human hundred hurt identified identity iii ill illegal image
+imagine impact important impossible improve inc include income increase incredible indeed
+independent individual industrial industry influence info information initial injury inside instead
+institute insurance intelligence interest internal international internet interview into
+investigation investment issue its itself jack japan jersey john join joint joke journal jump just
+justice keep kept kick kill kind knew know knowledge known labor lack large larger largest last late
+later latest laugh launch lay lead leadership league learn least leave led lee left legal length
+less let level liberal lie like limit link listen literally literature little live loan local
+location long longer look lose loss lost lot low lower lucky lying mad made magazine main maintain
+major majority make male management many march mark married martin mass massive master match
+material matter max maximum may maybe mayor mean meant measure media medical medium meet member men
+mental mention met method mid middle might mike military million mine minimum minister ministry
+minor miss mission mistake mix mobile mode modern mom moment more most move movement much multiple
+murder must myself name national native natural near necessary need negative neither net never new
+newspaper next nice nine nobody non none nor normal northern not note nothing notice now nuclear
+numerous obvious off offer officer official often okay old older once one online only onto open
+operation opportunity opposite option order organization original other otherwise our ourselves out
+outside over overall own owner pack paid pair parliament part particular partner pass past path
+patient pay payment per percent perfect perform performance perhaps period personal peter phase
+photo physical pick piece place plan platform play please plenty plus point policy political poor
+pop popular population port position positive possible possibly post potential powerful practice
+presence present press pressure pretty prevent previous primary prime prior private pro probably
+process produce product production professional professor profile profit progress project promise
+proof proper property protect protection proud prove provide public pull purchase pure purpose push
+put quality quarter quick quiet quite race raise ran range rare rate rather ray reach reaction read
+ready real reality realize receive recent recommend red reduce reference region regional regular
+relationship release relevant religious remain remember remove republic republican request require
+research reserve respect response responsibility responsible restaurant result return revenue review
+ride right ring rise risk role roll round route row royal run sad safe safety said sale same sat
+save saw say scene schedule scientific score screen search second secretary section sector secure
+security see seek seem seen selection self sell senate send senior sent separate series serious
+serve service session set seven several sex sexual shall share she shit shoot short shot should show
+shown shut sick side sign significant similar simple simply since single sir sit site situation six
+size slow small smaller smart smith social society soft software sold solid solo solution some
+somebody someone something somewhere soon sorry sort source southern speak special species specific
+specifically spend spent split spoke spot spread squad staff stand standard start state statement
+statistics status stay step still stock stop store straight strange strategy stream strength stress
+strike strong structure struggle stuck studio study stuff stupid style sub subject success
+successful such suggest suicide super supply support supreme sure surface surgery surprise survey
+switch system take taken talent talk target task taste taught teach tech technical technology
+television tell temperature ten term terrible territory text than thank that the their them theme
+themselves then theory there therefore these they think third this those though thousand threat
+three through throughout throw thus till tiny title today together told tom tomorrow tonight tony
+too took total touch tough tour toward track traditional transfer transport travel treat treatment
+trial tried trip troops trouble true truly trump trust try turn twenty twice twitter two type unable
+under understand unique unit unless until update upon upper upset urban use useful user usual value
+van variety various vehicle version very via vice video view violence vision visit volume vote wait
+wake wales walk wanna want warm was waste way weak wear web website weekend weird welcome well went
+were western what whatever when whenever where whether which while white who whole whom whose why
+wide wild will win winner wish with within without women won wonder wonderful worried worry worse
+worst worth would wow write written wrong wrote yeah yellow yes yesterday yet you young younger your
+yourself zero zone

@@ -1,0 +1,222 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#F9F8F5"><link rel="stylesheet" href="/styles.css"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&amp;family=McLaren&amp;display=swap" rel="stylesheet"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&amp;icon_names=ac_unit,arrow_drop_down,arrow_drop_up,arrow_left,arrow_right,bolt,category,exercise,history,join,link,mode_heat,monitoring,open_in_new,person,refresh,settings,share,translate,weight&amp;display=block"><link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png"><link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png"><link rel="icon" type="image/png" sizes="16x16" href="/favicon/favicon-16x16.png"><link rel="manifest" href="/favicon/site.webmanifest" crossorigin="use-credentials"><meta property="og:title" content="Linxicon"><meta property="og:type" content="website"><meta property="og:url" content="https://linxicon.com"><meta property="og:image" content="https://linxicon.com/open-graph/linxicon.png?v=20261026"><meta property="og:image:type" content="image/png"><meta property="og:image:alt" content="Linxicon. Link words. Build a chain of meaning. Play today's puzzle."><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:description" content="Link 2 random words together by creating a chain of meaning!"><meta property="og:site_name" content="Linxicon"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Linxicon"><meta name="twitter:description" content="Link 2 random words together by creating a chain of meaning!"><meta name="twitter:image" content="https://linxicon.com/open-graph/linxicon.png?v=20261026"><meta name="twitter:image:alt" content="Linxicon. Link words. Build a chain of meaning. Play today's puzzle."><meta name="twitter:creator" content="@theAbeTrain"><script>window.__twlPrivacy = window.__twlPrivacy || {};
+          // NitroPay writes its own consent updates to the default dataLayer.
+          // Keep this property's queue separate so a vendor storage grant cannot
+          // override the visitor's custom Analytics choice for our Google tag.
+          window.twlAnalyticsDataLayer = window.twlAnalyticsDataLayer || [];
+          window.__twlPrivacy.gtag = function () { window.twlAnalyticsDataLayer.push(arguments); };
+          // Local Playwright runs can serve production-stage pages. Keep their
+          // page views and consent choices out of the real GA4 property.
+          var analyticsHostname = window.location.hostname.toLowerCase();
+          window.__twlPrivacy.analyticsDisabledForLocalhost =
+            analyticsHostname === "localhost" ||
+            analyticsHostname.endsWith(".localhost") ||
+            analyticsHostname === "127.0.0.1" ||
+            analyticsHostname === "0.0.0.0" ||
+            analyticsHostname === "[::1]" ||
+            analyticsHostname === "::1";
+
+          // NitroPay displays this choice in the banner's advanced settings.
+          window.nitroAdsCustomConsents = {
+            ga: {
+              name: "Google Analytics Consent",
+              description: "Consent for Analytics cookies and full measurement.",
+            },
+          };
+          window.__twlPrivacy.analyticsConsentGranted = false;
+
+          // Advanced Consent Mode loads Google only after these defaults are on
+          // the data layer. With analytics storage denied, Google can receive a
+          // limited cookieless page signal but must not create Analytics cookies.
+          window.__twlPrivacy.gtag("consent", "default", {
+            analytics_storage: "denied",
+            ad_storage: "denied",
+            ad_user_data: "denied",
+            ad_personalization: "denied",
+          });
+
+          window.__twlPrivacy.denyGoogleAnalytics = function () {
+            window.__twlPrivacy.analyticsConsentGranted = false;
+            window.__twlPrivacy.gtag("consent", "update", {
+              analytics_storage: "denied",
+              ad_storage: "denied",
+              ad_user_data: "denied",
+              ad_personalization: "denied",
+            });
+          };
+
+          // Download and configure this site's GA4 property at most once. This
+          // function deliberately does not grant storage: loading the tag and
+          // granting analytics are separate operations in Advanced Consent Mode.
+          window.__twlPrivacy.loadGoogleAnalytics = function () {
+            if (window.__twlPrivacy.analyticsDisabledForLocalhost) return;
+            // Global Privacy Control is a browser-level request not to sell or
+            // share data. Treat it conservatively by keeping our own GA4
+            // property completely off, including cookieless pings.
+            if (navigator.globalPrivacyControl === true) {
+              window.__twlPrivacy.analyticsBlockedByGlobalPrivacyControl = true;
+              window.__twlPrivacy.denyGoogleAnalytics();
+              return;
+            }
+            if (window.__twlPrivacy.googleAnalyticsLoaded) return;
+            window.__twlPrivacy.googleAnalyticsLoaded = true;
+            var measurementId = "G-WV0C6S2G3J";
+            window.__twlPrivacy.gtag("js", new Date());
+            window.__twlPrivacy.gtag("config", measurementId);
+            var script = document.createElement("script");
+            script.async = true;
+            script.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(measurementId) + "&l=twlAnalyticsDataLayer";
+            document.head.appendChild(script);
+          };
+
+          // Full application analytics begins only after NitroPay confirms both
+          // device-storage permission and the site's custom Analytics choice.
+          window.__twlPrivacy.grantGoogleAnalytics = function () {
+            if (window.__twlPrivacy.analyticsDisabledForLocalhost) return;
+            if (navigator.globalPrivacyControl === true) {
+              window.__twlPrivacy.analyticsBlockedByGlobalPrivacyControl = true;
+              window.__twlPrivacy.denyGoogleAnalytics();
+              return;
+            }
+            window.__twlPrivacy.loadGoogleAnalytics();
+            window.__twlPrivacy.analyticsConsentGranted = true;
+            window.__twlPrivacy.gtag("consent", "update", {
+              analytics_storage: "granted",
+              ad_storage: "denied",
+              ad_user_data: "denied",
+              ad_personalization: "denied",
+            });
+          };
+
+          // NitroPay stores enabled custom-consent IDs in its ncmp-cc cookie.
+          window.__twlPrivacy.hasStoredGoogleAnalyticsConsent = function () {
+            return document.cookie.split("; ").some(function (cookie) {
+              if (!cookie.startsWith("ncmp-cc=")) return false;
+              return cookie.slice("ncmp-cc=".length).split(",").includes("ga");
+            });
+          };
+
+          // Handle both a saved choice on page load and a new choice made in the banner.
+          window.__twlPrivacy.handleGoogleAnalyticsConsent = function (tcData, success) {
+            if (!success) return;
+            var isStoredConsent = tcData.eventStatus === "tcloaded" && window.__twlPrivacy.hasStoredGoogleAnalyticsConsent();
+            var isCompletedChoice = tcData.eventStatus === "useractioncomplete";
+            if (!isStoredConsent && !isCompletedChoice) return;
+
+            // NitroPay currently leaves custom consents selected when "Reject all" is
+            // used. Requiring TCF purpose 1 keeps full Analytics storage off for
+            // that choice and grants it only when both permissions are approved.
+            var hasStorageConsent = tcData.purpose && tcData.purpose.consents && tcData.purpose.consents[1] === true;
+            if (!hasStorageConsent) {
+              window.__twlPrivacy.denyGoogleAnalytics();
+              return;
+            }
+
+            window.__tcfapi("hasCustomConsent", 2, function (hasConsent) {
+              if (hasConsent === true) {
+                window.__twlPrivacy.grantGoogleAnalytics();
+              } else {
+                window.__twlPrivacy.denyGoogleAnalytics();
+              }
+            }, "ga");
+          };
+
+          // The standalone CMP consumes queued TCF calls, but NitroPay's full ad
+          // script may leave that queue untouched. Register directly once either
+          // loader announces that its API is ready.
+          window.__twlPrivacy.registerGoogleAnalyticsConsentListener = function () {
+            if (window.__twlPrivacy.analyticsConsentListenerRegistered) return;
+            if (typeof window.__tcfapi !== "function") return;
+            window.__twlPrivacy.analyticsConsentListenerRegistered = true;
+            window.__tcfapi(
+              "addEventListener",
+              2,
+              window.__twlPrivacy.handleGoogleAnalyticsConsent
+            );
+          };
+
+          // NitroPay's ad bundle fires nitroAds.loaded just before it publishes
+          // __npcmp_gdpr. A one-time check at either event therefore misses the
+          // non-GDPR result and used to leave GA disabled for most visitors in
+          // the US, Canada, and Australia. Wait for the actual boolean result,
+          // but fail closed after five seconds if the CMP never provides one.
+          window.__twlPrivacy.resolveRegionalPrivacyState = function () {
+            if (window.__twlPrivacy.regionalStateResolved) return;
+            window.__twlPrivacy.registerGoogleAnalyticsConsentListener();
+            var forcedGdprDebug = new URLSearchParams(window.location.search).get("gdpr_debug") === "1";
+
+            // NitroPay can briefly expose its non-GDPR default before applying
+            // the documented gdpr_debug override. Never grant Analytics during
+            // that transition: the explicit QA mode must behave exactly like a
+            // GDPR region from the first instruction onward.
+            if (!forcedGdprDebug && window.__npcmp_gdpr === false) {
+              window.__twlPrivacy.regionalStateResolved = true;
+              window.__twlPrivacy.grantGoogleAnalytics();
+              return;
+            }
+
+            if (
+              window.__npcmp_gdpr === true &&
+              window.__twlPrivacy.analyticsConsentListenerRegistered
+            ) {
+              window.__twlPrivacy.regionalStateResolved = true;
+              return;
+            }
+
+            if (Date.now() >= window.__twlPrivacy.regionalStateDeadline) {
+              window.__twlPrivacy.regionalStateCheckTimedOut = true;
+              return;
+            }
+
+            window.__twlPrivacy.regionalStateCheckTimer = window.setTimeout(
+              window.__twlPrivacy.resolveRegionalPrivacyState,
+              50
+            );
+          };
+
+          window.__twlPrivacy.beginRegionalPrivacyCheck = function () {
+            if (
+              window.__twlPrivacy.regionalStateResolved ||
+              window.__twlPrivacy.regionalStateCheckTimer
+            ) return;
+            window.__twlPrivacy.regionalStateDeadline = Date.now() + 5000;
+            window.__twlPrivacy.resolveRegionalPrivacyState();
+          };
+
+          // Start Advanced Consent Mode immediately, before NitroPay resolves
+          // the region or presents a choice. The denied defaults above remain in
+          // force until the consent callbacks explicitly grant analytics.
+          window.__twlPrivacy.loadGoogleAnalytics();</script><script>(() => {
+          const onNitroPayReady = () => {
+            if (typeof window.__uspapi === "function") {
+              window.__uspapi("addLink", 1);
+            }
+            window.__twlPrivacy.beginRegionalPrivacyCheck();
+          };
+
+          document.addEventListener("DOMContentLoaded", onNitroPayReady, { once: true });
+          document.addEventListener("nitroAds.loaded", onNitroPayReady, { once: true });
+          const consentLoader = document.getElementById("nitropay-consent-loader");
+          if (window.__npcmp_init) {
+            onNitroPayReady();
+          } else {
+            consentLoader?.addEventListener("load", onNitroPayReady, { once: true });
+          }
+        })();</script><script data-cfasync="false">
+              window.nitroAds = window.nitroAds || {
+                createAd: function () {
+                  return new Promise((e) => {
+                    window.nitroAds.queue.push(["createAd", arguments, e]);
+                  });
+                },
+                addUserToken: function () {
+                  window.nitroAds.queue.push(["addUserToken", arguments]);
+                },
+                queue: [],
+              }</script><script data-cfasync="false" async src="https://s.nitropay.com/ads-1851.js"></script><script type="text/javascript">
+      window.nitroSponsor = window.nitroSponsor || {
+        init: function () {
+          window.nitroSponsor.queue.push(["init", arguments]);
+        },
+        status: "init",
+        queue: [],
+      };</script><script async src="https://s.nitropay.com/sponsor.js"></script><script>window._$HY||(e=>{let t=e=>e&&e.hasAttribute&&(e.hasAttribute("data-hk")?e:t(e.host&&e.host.nodeType?e.host:e.parentNode));["click", "input"].forEach((o=>document.addEventListener(o,(o=>{if(!e.events)return;let s=t(o.composedPath&&o.composedPath()[0]||o.target);s&&!e.completed.has(s)&&e.events.push([s,o])}))))})(_$HY={events:[],completed:new WeakSet,r:{},fe(){}});</script><script>self.$R=self.$R||[];_$HY.r["nitropay-sponsor[]"]=$R[0]=($R[1]=($R[2]=()=>{let e={p:0,s:0,f:0};return e.p=new Promise((r,t)=>{e.s=r,e.f=t}),e})()).p;_$HY.r["00000000010000"]=$R[3]=($R[4]=$R[2]()).p;_$HY.r["linxicon-game[{\"gameId\":\"practice\",\"search\":\"\"}]"]=$R[5]=($R[6]=$R[2]()).p;_$HY.r["00000000010004220000000000"]=$R[7]=($R[8]=$R[2]()).p;_$HY.r["000000000100042200000000"]=$R[9]=($R[10]=$R[2]()).p;($R[12]=(e,r)=>{e.s(r),e.p.s=1,e.p.v=r})($R[1],$R[11]={token:"",email:"",isClubMember:!1});$R[12]($R[4],$R[11]);</script><!--xs--><link href="/_build/assets/entry-client-em6OfOpH.css" rel="stylesheet" /><link href="/_build/assets/privacy-policy-UZywnWWt.css" rel="stylesheet" /><link href="/_build/assets/web-BeywHgPL.js" rel="modulepreload" /><link href="/_build/assets/preload-helper-BXl3LOEh.js" rel="modulepreload" /><link href="/_build/assets/appPreparationProtocol-BOzMEO9H.css" rel="stylesheet" /><link href="/_build/assets/appPreparationProtocol-HofeM83S.js" rel="modulepreload" /><link href="/_build/assets/index-BfZ54brR.js" rel="modulepreload" /><link href="/_build/assets/HttpStatusCode-DjTx85av.js" rel="modulepreload" /><link href="/_build/assets/CustomLogo-CkQyqU8L.js" rel="modulepreload" /><link href="/_build/assets/constants-zpZLAM5U.js" rel="modulepreload" /><link href="/_build/assets/components-9Mf-fabi.js" rel="modulepreload" /><link href="/_build/assets/ua-parser-CdzcYDua.js" rel="modulepreload" /><link href="/_build/assets/server-runtime-Bx1ehxC4.js" rel="modulepreload" /><link href="/_build/assets/routing-qS5tMinM.js" rel="modulepreload" /><link href="/_build/assets/entry-client-ClHWkfVo.js" rel="modulepreload" /><meta data-sm="000000000100010" name="description" content="Link 2 random words together by creating a chain of meaning!"/><title data-sm="000000000100020">Linxicon</title><meta data-sm="0000000001000300" name="robots" content="noindex, follow"/><link href="/_build/assets/GameInformation-BUjNOD52.css" rel="stylesheet" /><link href="/_build/assets/datetime-Biz2F2GU.js" rel="modulepreload" /><link href="/_build/assets/MiniStats-DM7fBx9z.css" rel="stylesheet" /><link href="/_build/assets/MiniStats-DK9xuBaW.js" rel="modulepreload" /><link href="/_build/assets/gameLoader-CEak9TAu.js" rel="modulepreload" /><link href="/_build/assets/_gameid_-BfjMojAp.js" rel="modulepreload" /><link href="/_build/assets/practice-DnGJ8T4K.js" rel="modulepreload" /></head><body><div id="app"><!--!$e000000--><div data-hk="000000000100040" class="nitropay-layout  bg-stone-50 dark:bg-stone-900" data-ads="false" data-banner="false" data-rail="false" data-video="false" style="--nitropay-mobile-clearance:0px"><div class="nitropay-page"><div data-hk="000000000100041" class="" data-testid="layout"><div class="w-full p-3 pb-8 text-black dark:text-stone-50"><div data-nitropay-content class="max-w-5xl relative top-0 right-0 bottom-0 left-0 mx-auto flex min-h-screen w-full flex-col justify-between sm:pb-8 md:px-1"><!--!$e0000000001000420--><header data-hk="00000000010004200" class="pt-3 h-13 sm:h-12 z-10 mb-2 w-full"><div class="h-full flex w-full justify-between items-end"><div class="flex w-20 items-end "><a data-hk="000000000100042010" aria-label="help" data-cy="home-link" href="/" class="h-7 active" link="true" ><img data-hk="000000000100042011" src="/icons/linxicon-black.svg" alt="Linxicon" width="24" class="block dark:invert"></a></div><a class="w-max " href="/"><h1 class="text-4xl w-min sm:w-max text-center font-header">Linxicon</h1></a><div class="space-x-1 flex w-20 justify-end items-end"><a data-hk="000000000100042020" aria-label="profile" href="/profile" class="flex h-6 items-end sm:w-20 justify-end inactive" link="true" ><span data-hk="000000000100042021" class="material-symbols-filled leading-none text-black dark:text-gray-200" style="font-size:24px">person</span></a></div></div><hr class="border-stone-700 dark:border-stone-100 block"></header><main data-hk="0000000001000421" class="grow py-2 sm:py-3 lg:py-8"><template id="pl-000000000100042200000000"></template><p class="text-center">Loading game...</p><!--pl-000000000100042200000000--></main><footer data-hk="000000000100042300" class="twl-footer " style="" aria-label="Footer"><div class="twl-footer-inner"><div class="twl-footer-top"><a class="twl-footer-brand" href="https://trainwrecklabs.com" target="_blank" rel="noopener noreferrer"><img src="/_build/assets/trainwreck-AQVKPIcY.png" alt width="24" height="24"><span><span data-hk="000000000100042301" data-t-key="footer.0">by Trainwreck Labs</span></span></a><nav class="twl-footer-social" aria-label="Social links"><a href="https://discord.gg/Xpyy8dCr9g" target="_blank" rel="noopener noreferrer"><img class="twl-footer-social-icon" src="data:image/svg+xml,%3csvg%20width='129'%20height='100'%20viewBox='0%200%20129%20100'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20clip-path='url(%23clip0_24_2)'%3e%3cpath%20d='M108.976%208.3402C100.54%204.39282%2091.6145%201.58804%2082.4366%200C81.2933%202.06683%2079.9577%204.84673%2079.0365%207.05829C69.1411%205.57035%2059.3365%205.57035%2049.623%207.05829C48.7024%204.84724%2047.3366%202.06683%2046.1828%200C36.9958%201.58877%2028.063%204.4007%2019.6225%208.3608C2.8265%2033.7422%20-1.72677%2058.4925%200.549614%2082.8925C11.6898%2091.2116%2022.4858%2096.2653%2033.0999%2099.5724C35.7377%2095.9448%2038.0695%2092.1043%2040.0712%2088.0905C36.2603%2086.6396%2032.5864%2084.8516%2029.0933%2082.7477C30.0126%2082.0664%2030.9102%2081.3563%2031.7848%2080.6186C52.9516%2090.5191%2075.9506%2090.5191%2096.8652%2080.6186C97.7436%2081.3515%2098.6409%2082.0614%2099.5561%2082.7477C96.0574%2084.8571%2092.3767%2086.6487%2088.5582%2088.101C90.5712%2092.1312%2092.8989%2095.9754%2095.5295%2099.5824C106.154%2096.2759%20116.96%2091.2221%20128.1%2082.8925C130.771%2054.607%20123.537%2030.0839%20108.976%208.3402ZM42.9551%2067.8869C36.6009%2067.8869%2031.3898%2061.9548%2031.3898%2054.7312C31.3898%2047.5075%2036.4898%2041.5653%2042.9551%2041.5653C49.421%2041.5653%2054.6315%2047.497%2054.5205%2054.7312C54.5305%2061.9548%2049.421%2067.8869%2042.9551%2067.8869ZM85.6943%2067.8869C79.3401%2067.8869%2074.1295%2061.9548%2074.1295%2054.7312C74.1295%2047.5075%2079.229%2041.5653%2085.6943%2041.5653C92.1602%2041.5653%2097.3707%2047.497%2097.2597%2054.7312C97.2597%2061.9548%2092.1602%2067.8869%2085.6943%2067.8869Z'%20fill='black'%20/%3e%3c/g%3e%3cdefs%3e%3cclipPath%20id='clip0_24_2'%3e%3crect%20width='128.65'%20height='100'%20fill='white'%20/%3e%3c/clipPath%3e%3c/defs%3e%3c/svg%3e" alt width="16" height="16"><span><span data-hk="000000000100042302" data-t-key="footer.1">Join our Discord server</span></span></a><!--$--><!--/--></nav></div><nav class="twl-footer-navigation" aria-label="Footer navigation"><div class="twl-footer-page-links"><!--$--><a data-hk="000000000100042303" href="/" class="twl-footer-link  ">Home</a><a data-hk="000000000100042304" href="/instructions" class="twl-footer-link  ">Instructions</a><a data-hk="000000000100042305" href="/faq" class="twl-footer-link  ">FAQ</a><a data-hk="000000000100042306" href="/about" class="twl-footer-link  ">About</a><a data-hk="000000000100042307" href="/contact" class="twl-footer-link  ">Contact</a><a data-hk="000000000100042308" href="/profile" class="twl-footer-link  ">Profile</a><a data-hk="000000000100042309" href="/privacy-policy" class="twl-footer-link  ">Privacy</a><!--/--><!--$--><span data-hk="00000000010004230a100" data-ccpa-link="1" class="twl-footer-consent"></span><div data-hk="00000000010004230a101" id="ncmp-consent-link" class="twl-footer-consent"></div><!--/--></div><!--$--><!--/--></nav></div></footer><!--!$/e0000000001000420--></div></div></div></div><!--$--><!--/--></div><!--!$/e000000--></div><!--$--><script type="module" async src="/_build/assets/entry-client-ClHWkfVo.js"></script><!--/--></body></html><template id="000000000100042200000000"><div data-hk="00000000010004220000000001001" data-auth-game-board class="align-items-stretch flex w-full grow auto-rows-min flex-col items-start gap-6 sm:grid" style="grid-template-rows:6rem auto;grid-template-columns:1fr 1fr 1fr;height:650px"><div class="flex w-full items-center justify-around sm:block"><h2 class="font-header w-min px-1 text-center sm:w-fit sm:text-xl">Practice</h2><!--$--><form data-hk="0000000001000422000000000100200" class="sm:mt-1 sm:w-full"><!--$--><label data-hk="00000000010004220000000001002010" for="guess" style="font-style:italic"></label><!--/--><div class="flex w-fit space-x-2 dark:text-black"><input type="text" name="guess" class="shrink rounded border border-gray-600 bg-white p-1 px-1 disabled:bg-gray-200 dark:bg-stone-100 dark:disabled:bg-stone-400" required minlength="3" maxlength="15" placeholder=""><button type="submit" name="submitWord" class="rounded border border-black bg-white px-2 py-1 shadow-lg transition-all duration-300 hover:shadow-none disabled:shadow-none dark:bg-stone-100 dark:hover:bg-stone-600 dark:disabled:bg-stone-400">Add</button><!--$--><!--/--></div></form><!--/--></div><div class="col-span-2 col-start-2 row-span-2 row-start-1 w-full sm:h-full"><div data-hk="000000000100042200000000010030" class="h-112.5 max-h-200 border border-stone-700 bg-white sm:h-full dark:bg-stone-900"></div></div><div class="w-full space-y-4 sm:h-full sm:overflow-auto"><!--$--><!--/--><!--$--><div data-hk="0000000001000422000000000100503" class="space-y-5"><p>There are <b data-testid="words-on-board"><!--$-->14<!--/--> words</b> on the board.</p><!--$--><div data-hk="00000000010004220000000001005040" class="space-y-2"><p>The smallest gap between <span style="color:#0044CC">weapon</span> and <span style="color:#B2003C">desire</span> is</p><div class="flex justify-center"><div data-hk="000000000100042200000000010050410" class="grid w-fit grid-cols-4 text-center mx-auto bg-clip-border rounded-lg dark:bg-stone-900" style="grid-template-columns:1fr .25fr 1fr 1fr"><span data-hk="0000000001000422000000000100504110" style="borderColor:#555555;color:#555555" class="p-2 border-b-2 border-t-2 rounded-tl-lg rounded-bl-lg border-l-2">weapon</span><span data-hk="0000000001000422000000000100504111" style="borderColor:#555555;color:#555555" class="py-2 border-b-2 border-t-2">-</span><span data-hk="0000000001000422000000000100504112" style="borderColor:#555555;color:#555555" class="p-2 border-b-2 border-t-2">desire</span><span data-hk="0000000001000422000000000100504113" style="borderColor:#555555;color:#555555" class="p-2 border-b-2 border-t-2 rounded-tr-lg rounded-br-lg border-r-2">(<!--$-->0%<!--/-->)</span></div></div></div><!--/--><!--$--><!--/--></div><!--/--></div></div><!--!$--></template><script>$R[12]($R[6],$R[13]={gameId:0,gameType:"practice",playerId:"8e1b1e0a-e3d0-4fc8-8ef0-624f2164c68c",twlId:"",authSaveRecoveryEnabled:!0,starters:$R[14]={tl:"weapon",br:"desire",similarity:0},words:$R[15]=[$R[16]={id:"node-weapon",label:"weapon",color:"#0044CC",similarities:$R[17]=[$R[18]={word:"desire",score:0},$R[19]={word:"force",score:0.1781994562413033},$R[20]={word:"soldier",score:0.25155275196888577},$R[21]={word:"storm",score:0.036007777092769935},$R[22]={word:"drive",score:0.010003499106034404},$R[23]={word:"power",score:0.14552879142525849},$R[24]={word:"stick",score:0.14892752512605692},$R[25]={word:"nose",score:0.026929063749073594},$R[26]={word:"war",score:0.25758189340853893},$R[27]={word:"sailor",score:0.09412667841393002},$R[28]={word:"battle",score:0.2543748690781727},$R[29]={word:"captain",score:0.026697691574785132},$R[30]={word:"army",score:0.21573865275739967}],fixed:$R[31]={x:!0,y:!0},degrees:$R[32]={tl:0,br:-1},x:-325,y:-216.66666666666666},$R[33]={id:"node-desire",label:"desire",color:"#B2003C",similarities:$R[34]=[$R[35]={word:"weapon",score:0},$R[36]={word:"force",score:0.061015968017900046},$R[37]={word:"soldier",score:0},$R[38]={word:"storm",score:0},$R[39]={word:"drive",score:0.12977935097221033},$R[40]={word:"power",score:0.1442979631281839},$R[41]={word:"stick",score:0.0859568575526235},$R[42]={word:"nose",score:0.03212236910509385},$R[43]={word:"war",score:0},$R[44]={word:"sailor",score:0},$R[45]={word:"battle",score:0},$R[46]={word:"captain",score:0},$R[47]={word:"army",score:0}],fixed:$R[48]={x:!0,y:!0},degrees:$R[49]={tl:-1,br:0},x:325,y:216.66666666666666},$R[50]={id:"node-force",label:"force",color:"#555555",similarities:$R[51]=[$R[52]={word:"weapon",score:0.1781994562413033},$R[53]={word:"desire",score:0.061015968017900046},$R[54]={word:"force",score:0},$R[55]={word:"soldier",score:0.4099467515569923},$R[56]={word:"storm",score:1},$R[57]={word:"drive",score:1},$R[58]={word:"power",score:1},$R[59]={word:"stick",score:0.6},$R[60]={word:"nose",score:0.6},$R[61]={word:"war",score:0.36651750319911347},$R[62]={word:"sailor",score:0.3456463106643384},$R[63]={word:"battle",score:0.36427117292192535},$R[64]={word:"captain",score:0.3621127417208946},$R[65]={word:"army",score:0.47118035862355484}],degrees:$R[66]={tl:-1,br:-1},fixed:$R[67]={x:!1,y:!1}},$R[68]={id:"node-soldier",label:"soldier",color:"#555555",similarities:$R[69]=[$R[70]={word:"weapon",score:0.25155275196888577},$R[71]={word:"desire",score:0},$R[72]={word:"force",score:0.4099467515569923},$R[73]={word:"soldier",score:0},$R[74]={word:"storm",score:0.04948634319197587},$R[75]={word:"drive",score:0.06811222964453223},$R[76]={word:"power",score:0.03584466471647161},$R[77]={word:"stick",score:0.05288271962166842},$R[78]={word:"nose",score:0},$R[79]={word:"war",score:0.49128790484048085},$R[80]={word:"sailor",score:0.4534831656627226},$R[81]={word:"battle",score:0.4458157912265432},$R[82]={word:"captain",score:0.41544908630687744},$R[83]={word:"army",score:0.7206061671554683}],degrees:$R[84]={tl:-1,br:-1},fixed:$R[85]={x:!1,y:!1}},$R[86]={id:"node-storm",label:"storm",color:"#555555",similarities:$R[87]=[$R[88]={word:"weapon",score:0.036007777092769935},$R[89]={word:"desire",score:0},$R[90]={word:"force",score:1},$R[91]={word:"soldier",score:0.04948634319197587},$R[92]={word:"storm",score:0},$R[93]={word:"drive",score:0.020076276046503118},$R[94]={word:"power",score:0.10527622523244355},$R[95]={word:"stick",score:0.00028718642053338983},$R[96]={word:"nose",score:0.009117790034479531},$R[97]={word:"war",score:0.3496872090598589},$R[98]={word:"sailor",score:0.0799910974429024},$R[99]={word:"battle",score:0.4},$R[100]={word:"captain",score:0.04671852174267763},$R[101]={word:"army",score:0.09464913744578185}],degrees:$R[102]={tl:-1,br:-1},fixed:$R[103]={x:!1,y:!1}},$R[104]={id:"node-drive",label:"drive",color:"#555555",similarities:$R[105]=[$R[106]={word:"weapon",score:0.010003499106034404},$R[107]={word:"desire",score:0.12977935097221033},$R[108]={word:"force",score:1},$R[109]={word:"soldier",score:0.06811222964453223},$R[110]={word:"storm",score:0.020076276046503118},$R[111]={word:"drive",score:0},$R[112]={word:"power",score:0.6},$R[113]={word:"stick",score:0.20616946398915148},$R[114]={word:"nose",score:0.0045650698126855705},$R[115]={word:"war",score:0.6},$R[116]={word:"sailor",score:0},$R[117]={word:"battle",score:0.058525605951442565},$R[118]={word:"captain",score:0.01061057187991665},$R[119]={word:"army",score:0.03698668612902269}],degrees:$R[120]={tl:-1,br:-1},fixed:$R[121]={x:!1,y:!1}},$R[122]={id:"node-power",label:"power",color:"#555555",similarities:$R[123]=[$R[124]={word:"weapon",score:0.14552879142525849},$R[125]={word:"desire",score:0.1442979631281839},$R[126]={word:"force",score:1},$R[127]={word:"soldier",score:0.03584466471647161},$R[128]={word:"storm",score:0.10527622523244355},$R[129]={word:"drive",score:0.6},$R[130]={word:"power",score:0},$R[131]={word:"stick",score:0.026764764241515835},$R[132]={word:"nose",score:0},$R[133]={word:"war",score:0.02379350082705931},$R[134]={word:"sailor",score:0},$R[135]={word:"battle",score:0.03227524620312008},$R[136]={word:"captain",score:0.0448106567234173},$R[137]={word:"army",score:0.08987119462312289}],degrees:$R[138]={tl:-1,br:-1},fixed:$R[139]={x:!1,y:!1}},$R[140]={id:"node-stick",label:"stick",color:"#555555",similarities:$R[141]=[$R[142]={word:"weapon",score:0.14892752512605692},$R[143]={word:"desire",score:0.0859568575526235},$R[144]={word:"force",score:0.6},$R[145]={word:"soldier",score:0.05288271962166842},$R[146]={word:"storm",score:0.00028718642053338983},$R[147]={word:"drive",score:0.20616946398915148},$R[148]={word:"power",score:0.026764764241515835},$R[149]={word:"stick",score:0},$R[150]={word:"nose",score:0.22363769716044893},$R[151]={word:"war",score:0},$R[152]={word:"sailor",score:0.005568065468708094},$R[153]={word:"battle",score:0.030682830646396365},$R[154]={word:"captain",score:0.04413046649610375},$R[155]={word:"army",score:0.004187075312697098}],degrees:$R[156]={tl:-1,br:-1},fixed:$R[157]={x:!1,y:!1}},$R[158]={id:"node-nose",label:"nose",color:"#555555",similarities:$R[159]=[$R[160]={word:"weapon",score:0.026929063749073594},$R[161]={word:"desire",score:0.03212236910509385},$R[162]={word:"force",score:0.6},$R[163]={word:"soldier",score:0},$R[164]={word:"storm",score:0.009117790034479531},$R[165]={word:"drive",score:0.0045650698126855705},$R[166]={word:"power",score:0},$R[167]={word:"stick",score:0.22363769716044893},$R[168]={word:"nose",score:0},$R[169]={word:"war",score:0.035405456802710844},$R[170]={word:"sailor",score:0},$R[171]={word:"battle",score:0.012203820739061861},$R[172]={word:"captain",score:0.015330266056676168},$R[173]={word:"army",score:0.015821686214993837}],degrees:$R[174]={tl:-1,br:-1},fixed:$R[175]={x:!1,y:!1}},$R[176]={id:"node-war",label:"war",color:"#555555",similarities:$R[177]=[$R[178]={word:"weapon",score:0.25758189340853893},$R[179]={word:"desire",score:0},$R[180]={word:"force",score:0.36651750319911347},$R[181]={word:"soldier",score:0.49128790484048085},$R[182]={word:"storm",score:0.3496872090598589},$R[183]={word:"drive",score:0.6},$R[184]={word:"power",score:0.02379350082705931},$R[185]={word:"stick",score:0},$R[186]={word:"nose",score:0.035405456802710844},$R[187]={word:"war",score:0},$R[188]={word:"sailor",score:0.36945682240439054},$R[189]={word:"battle",score:0.6751840767934991},$R[190]={word:"captain",score:0.0965978967537494},$R[191]={word:"army",score:0.46458893328047646}],degrees:$R[192]={tl:-1,br:-1},fixed:$R[193]={x:!1,y:!1}},$R[194]={id:"node-sailor",label:"sailor",color:"#555555",similarities:$R[195]=[$R[196]={word:"weapon",score:0.09412667841393002},$R[197]={word:"desire",score:0},$R[198]={word:"force",score:0.3456463106643384},$R[199]={word:"soldier",score:0.4534831656627226},$R[200]={word:"storm",score:0.0799910974429024},$R[201]={word:"drive",score:0},$R[202]={word:"power",score:0},$R[203]={word:"stick",score:0.005568065468708094},$R[204]={word:"nose",score:0},$R[205]={word:"war",score:0.36945682240439054},$R[206]={word:"sailor",score:0},$R[207]={word:"battle",score:0.3477212643653236},$R[208]={word:"captain",score:0.5545860269255174},$R[209]={word:"army",score:0.4033588709691148}],degrees:$R[210]={tl:-1,br:-1},fixed:$R[211]={x:!1,y:!1}},$R[212]={id:"node-battle",label:"battle",color:"#555555",similarities:$R[213]=[$R[214]={word:"weapon",score:0.2543748690781727},$R[215]={word:"desire",score:0},$R[216]={word:"force",score:0.36427117292192535},$R[217]={word:"soldier",score:0.4458157912265432},$R[218]={word:"storm",score:0.4},$R[219]={word:"drive",score:0.058525605951442565},$R[220]={word:"power",score:0.03227524620312008},$R[221]={word:"stick",score:0.030682830646396365},$R[222]={word:"nose",score:0.012203820739061861},$R[223]={word:"war",score:0.6751840767934991},$R[224]={word:"sailor",score:0.3477212643653236},$R[225]={word:"battle",score:0},$R[226]={word:"captain",score:0.0845836997471458},$R[227]={word:"army",score:0.414503174891215}],degrees:$R[228]={tl:-1,br:-1},fixed:$R[229]={x:!1,y:!1}},$R[230]={id:"node-captain",label:"captain",color:"#555555",similarities:$R[231]=[$R[232]={word:"weapon",score:0.026697691574785132},$R[233]={word:"desire",score:0},$R[234]={word:"force",score:0.3621127417208946},$R[235]={word:"soldier",score:0.41544908630687744},$R[236]={word:"storm",score:0.04671852174267763},$R[237]={word:"drive",score:0.01061057187991665},$R[238]={word:"power",score:0.0448106567234173},$R[239]={word:"stick",score:0.04413046649610375},$R[240]={word:"nose",score:0.015330266056676168},$R[241]={word:"war",score:0.0965978967537494},$R[242]={word:"sailor",score:0.5545860269255174},$R[243]={word:"battle",score:0.0845836997471458},$R[244]={word:"captain",score:0},$R[245]={word:"army",score:0.41729643737283073}],degrees:$R[246]={tl:-1,br:-1},fixed:$R[247]={x:!1,y:!1}},$R[248]={id:"node-army",label:"army",color:"#555555",similarities:$R[249]=[$R[250]={word:"weapon",score:0.21573865275739967},$R[251]={word:"desire",score:0},$R[252]={word:"force",score:0.47118035862355484},$R[253]={word:"soldier",score:0.7206061671554683},$R[254]={word:"storm",score:0.09464913744578185},$R[255]={word:"drive",score:0.03698668612902269},$R[256]={word:"power",score:0.08987119462312289},$R[257]={word:"stick",score:0.004187075312697098},$R[258]={word:"nose",score:0.015821686214993837},$R[259]={word:"war",score:0.46458893328047646},$R[260]={word:"sailor",score:0.4033588709691148},$R[261]={word:"battle",score:0.414503174891215},$R[262]={word:"captain",score:0.41729643737283073},$R[263]={word:"army",score:0}],degrees:$R[264]={tl:-1,br:-1},fixed:$R[265]={x:!1,y:!1}}],connections:$R[266]=[$R[267]={id:"army-soldier",from:"node-army",to:"node-soldier",color:"#555555",score:0.7206061671554683},$R[268]={id:"army-force",from:"node-army",to:"node-force",color:"#555555",score:0.47118035862355484},$R[269]={id:"army-war",from:"node-army",to:"node-war",color:"#555555",score:0.46458893328047646},$R[270]={id:"army-captain",from:"node-army",to:"node-captain",color:"#555555",score:0.41729643737283073},$R[271]={id:"army-battle",from:"node-army",to:"node-battle",color:"#555555",score:0.414503174891215},$R[272]={id:"drive-force",from:"node-drive",to:"node-force",color:"#555555",score:1},$R[273]={id:"force-storm",from:"node-force",to:"node-storm",color:"#555555",score:1},$R[274]={id:"force-power",from:"node-force",to:"node-power",color:"#555555",score:1},$R[275]={id:"force-stick",from:"node-force",to:"node-stick",color:"#555555",score:0.6},$R[276]={id:"force-nose",from:"node-force",to:"node-nose",color:"#555555",score:0.6},$R[277]={id:"soldier-war",from:"node-soldier",to:"node-war",color:"#555555",score:0.49128790484048085},$R[278]={id:"sailor-soldier",from:"node-sailor",to:"node-soldier",color:"#555555",score:0.4534831656627226},$R[279]={id:"battle-soldier",from:"node-battle",to:"node-soldier",color:"#555555",score:0.4458157912265432},$R[280]={id:"captain-soldier",from:"node-captain",to:"node-soldier",color:"#555555",score:0.41544908630687744},$R[281]={id:"battle-war",from:"node-battle",to:"node-war",color:"#555555",score:0.6751840767934991},$R[282]={id:"drive-war",from:"node-drive",to:"node-war",color:"#555555",score:0.6},$R[283]={id:"captain-sailor",from:"node-captain",to:"node-sailor",color:"#555555",score:0.5545860269255174},$R[284]={id:"army-sailor",from:"node-army",to:"node-sailor",color:"#555555",score:0.4033588709691148},$R[285]={id:"battle-storm",from:"node-battle",to:"node-storm",color:"#555555",score:0.4},$R[286]={id:"drive-power",from:"node-drive",to:"node-power",color:"#555555",score:0.6}],isMobile:!1,settings:$R[287]={tlColour:$R[288]={name:"blue",logo:"#115CFF",gameplay:"#0044CC"},brColour:$R[289]={name:"red",logo:"#FF0303",gameplay:"#B2003C"},darkMode:!1,shareShortestPath:!1},practiceSession:$R[290]={playId:"6afc805280acba07d4fe052c",roundId:"e05f3d88-ceb5-4c65-9ecc-dcb29422e407",revision:12,status:"in_progress"}});$df("000000000100042200000000");function $df(e,n,o,t){if(n=document.getElementById(e),o=document.getElementById("pl-"+e)){for(;o&&8!==o.nodeType&&o.nodeValue!=="pl-"+e;)t=o.nextSibling,o.remove(),o=t;_$HY.done?o.remove():o.replaceWith(n.content)}n.remove(),_$HY.fe(e)};$R[12]($R[8],$R[13]);$R[12]($R[10],!0);</script>
