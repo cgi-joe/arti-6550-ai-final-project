@@ -158,23 +158,25 @@ def play_game(env: Environment, game: Game, agent: Agent, trace: TraceWriter, *,
     """Play `game` to its end. With `history` (the Trace's Placements so far),
     the game is resumed rather than started."""
     agent.reset()
-    if history is None:
-        obs = env.start(game)
-        trace.game_start(obs)
-    else:
-        obs, recovered = env.resume(game, history)
-        trace.incident("resumed", placements=len(history))
-        for r in recovered:
-            trace.incident("recovered", word=r.placement.word, n=r.placement.n,
-                           note="on the game's page but not in the Trace; scores are its drawn Links only")
-            trace.placement(r)
+    obs = None
     try:
+        if history is None:
+            obs = env.start(game)
+            trace.game_start(obs)
+        else:
+            obs, recovered = env.resume(game, history)
+            trace.incident("resumed", placements=len(history))
+            for r in recovered:
+                trace.incident("recovered", word=r.placement.word, n=r.placement.n,
+                               note="on the game's page but not in the Trace; scores are its drawn Links only")
+                trace.placement(r)
         while obs.status == "in_progress":
             result = env.place(agent.choose(obs, trace))
             trace.placement(result)
             obs = result.observation
     except Exception as exc:
-        trace.incident(str(exc), error_type=type(exc).__name__, placements_used=obs.placements_used)
+        trace.incident(str(exc), error_type=type(exc).__name__,
+                       placements_used=obs.placements_used if obs is not None else None)
         raise
     trace.game_end(obs)
     return obs

@@ -190,6 +190,31 @@ def test_two_empty_batches_leave_an_incident_without_spending_a_placement(tmp_pa
     assert len(model.requests) == 2
 
 
+def test_startup_failure_records_an_incident_and_preserves_the_error(tmp_path):
+    failure = RuntimeError("Game server unavailable")
+
+    class UnavailableEnvironment:
+        def start(self, game):
+            raise failure
+
+        def place(self, word):
+            pytest.fail("A failed startup must not place a word")
+
+    model = RecordedModel()
+    path = tmp_path / "trace.jsonl"
+    with model.client() as client, TraceWriter(path, player="a", game=Game("practice")) as trace:
+        with pytest.raises(RuntimeError) as error:
+            play_game(UnavailableEnvironment(), Game("practice"), Agent(client, generator="a"), trace)
+
+    assert error.value is failure
+    assert model.requests == []
+    events = read_trace(path)
+    assert [event["event"] for event in events] == ["incident"]
+    assert events[0]["error"] == "Game server unavailable"
+    assert events[0]["error_type"] == "RuntimeError"
+    assert events[0]["placements_used"] is None
+
+
 @pytest.mark.parametrize("bad_output", [
     "not JSON", [], {"candidates": []},
     {"candidates": [candidate("note"), candidate("write")]},
