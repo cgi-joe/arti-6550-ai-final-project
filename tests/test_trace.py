@@ -2,19 +2,11 @@
 
 import json
 import subprocess
-from pathlib import Path
 
-from linxicon_agent.env.environment import FakeEnvironment, Game
+from helpers import eviction_round_env
+
+from linxicon_agent.env.environment import Game
 from linxicon_agent.trace.trace import TraceWriter, board_at, read_trace, write_manifest
-
-ROUND = Path(__file__).parent / "fixtures" / "linxicon" / "eviction_round" / "submits.json"
-
-
-def eviction_round_env() -> tuple[FakeEnvironment, list[str]]:
-    """The recorded weapon/desire round, offline: its real Pair Scores and Placement order."""
-    submits = json.loads(ROUND.read_text())
-    scores = {(s["word"], w): v for s in submits for w, v in s["scores"]}
-    return FakeEnvironment("weapon", "desire", scores), [s["word"] for s in submits]
 
 
 def test_every_placements_board_and_links_can_be_rebuilt_from_the_trace(tmp_path):

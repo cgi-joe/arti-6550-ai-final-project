@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO, Any
 
-from linxicon_agent.env.environment import Game, Observation, PlacementResult
+from linxicon_agent.env.environment import Game, Observation, Placement, PlacementResult
 from linxicon_agent.env.rules import Link
 
 
@@ -67,6 +67,12 @@ class TraceWriter:
 
 def read_trace(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text().splitlines() if line]
+
+
+def placements(events: list[dict[str, Any]]) -> list[Placement]:
+    """The Placements a Trace records, in order (what `resume` needs)."""
+    return [Placement(e["n"], e["word"], e["outcome"], e["reason"], tuple((w, s) for w, s in e["scores"]))
+            for e in events if e["event"] == "placement"]
 
 
 def board_at(events: list[dict[str, Any]], n: int) -> tuple[tuple[str, ...], tuple[Link, ...]]:

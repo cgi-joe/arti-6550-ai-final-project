@@ -1,12 +1,8 @@
 """The Environment seam: start(game) -> Observation, place(word) -> PlacementResult."""
 
-import json
-from pathlib import Path
-
-import httpx
 import pytest
+from helpers import RecordedSite
 
-from linxicon_agent.adapter.client import LinxiconClient
 from linxicon_agent.env.environment import (
     FakeEnvironment,
     Game,
@@ -114,32 +110,6 @@ def test_refusals_do_not_fill_the_board():
 
 
 # --- LinxiconEnvironment on recorded HTTP ------------------------------------
-
-LINX = Path(__file__).parent / "fixtures" / "linxicon"
-
-
-class RecordedSite:
-    """Answers like linxicon.com from recorded responses: pages in order, submits by word."""
-
-    def __init__(self, pages: list[str], submits: dict[str, str]) -> None:
-        self.pages = [(LINX / p).read_text() for p in pages]
-        self.submits = {w: (LINX / f).read_text() for w, f in submits.items()}
-        self.requests: list[httpx.Request] = []
-
-    def __call__(self, req: httpx.Request) -> httpx.Response:
-        self.requests.append(req)
-        if req.method == "GET":
-            return httpx.Response(200, text=self.pages.pop(0))
-        if req.headers.get("content-type", "").startswith("application/x-www-form-urlencoded"):
-            return httpx.Response(302, headers={"location": "/play/practice"})
-        word = json.loads(req.content)["t"]["a"][0]["p"]["v"][1]["s"]
-        return httpx.Response(200, text=self.submits[word])
-
-    def client(self) -> LinxiconClient:
-        return LinxiconClient(functions={n: n[0] * 64 for n in ["submit-linxicon-practice-word",
-                                                                 "retry-linxicon-practice", "new-linxicon-practice"]},
-                              transport=httpx.MockTransport(self), sleep=lambda s: None)
-
 
 def test_linxicon_plays_a_recorded_won_round():
     site = RecordedSite(["twenty_writing/page_fresh.html"],

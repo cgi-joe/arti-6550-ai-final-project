@@ -3,6 +3,7 @@ from pathlib import Path
 
 from linxicon_agent.adapter.client import GameState
 from linxicon_agent.adapter.seroval import extract_page_state
+from linxicon_agent.env.environment import FakeEnvironment, Game
 from linxicon_agent.env.rules import Link, prune_links
 
 
@@ -53,3 +54,17 @@ def test_replaying_a_round_with_an_eviction_gives_the_links_the_server_drew():
     links, evicted = replay("eviction_round/submits.json")
     assert [(x.a, x.b) for x in evicted] == [("soldier", "force")]
     assert as_drawn(links) == drawn("eviction_round/page_final.html")
+
+
+def test_past_50_links_the_chain_is_the_first_path_a_breadth_first_search_finds():
+    # A live Practice game (2026-11-17, 59 Links at the end). The site showed this Chain,
+    # though mayor-city-downtown-mall-retail-business-enterprise is as short and stronger.
+    played = json.loads((FIXTURES / "mayor_enterprise" / "placements.json").read_text())
+    scores = {(p["word"], w): s for p in played for w, s in p["scores"]}
+    words = {p["word"] for p in played if p["outcome"] != "refused"}
+    env = FakeEnvironment("mayor", "enterprise", scores, dictionary=words)
+    env.start(Game("practice"))
+    for p in played:
+        obs = env.place(p["word"]).observation
+    assert len(obs.links) > 50
+    assert obs.chain == ("mayor", "city", "downtown", "mall", "retail", "commerce", "enterprise")

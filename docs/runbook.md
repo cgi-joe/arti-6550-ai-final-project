@@ -25,6 +25,29 @@ git push
 
 `run-daily` will record the pair itself once it exists (S3); until then this is a manual daily step.
 
+## Play the Daily on the CLI relay (human Player)
+
+The human plays each Daily Game through the same Environment as the agents, so their Game gets a Trace like everyone else's. Play it once a day after recording the pair. **One attempt per Daily:** once you place a word, that cookie's Daily is used.
+
+```bash
+uv run relay                 # today's Daily
+uv run relay --practice      # a Practice Game, e.g. to warm up (never counts)
+```
+
+- It records today's pair first (same as `record-daily`; commit `data/daily_pairs.jsonl` afterwards if it changed).
+- Each turn it shows the Board by Side: Start Side, Target Side and floating words, with their Links and scores. After each Placement it shows that word's outcome and its score against every Board word. Type a word and press Enter. A blank line places nothing. Typos count: a Refused word still uses one of the 48 Placements.
+- After each Placement it saves a screenshot of the game's own page (headless Chrome with your Player's cookie) to `screenshots/NN.png` and `screenshots/latest.png`. Keep `latest.png` open in an image viewer that reloads on change. `--no-screenshots` turns this off. Screenshots need Google Chrome installed.
+- The relay never shows clues, `update-semantics` or `validate-word` results (human-equal access, spec §1).
+- Everything for one Game lives in one directory: `runs/daily/<gameId>/<player>/` (Daily) or `runs/practice/<player>/<timestamp>/` (Practice). It holds `jar.json` (the cookie: never delete it mid-game), `trace.jsonl`, `manifest.json` and `screenshots/`. `--player` names the Player (default `human`).
+
+### Stopping and resuming
+
+- Ctrl-D or Ctrl-C at the prompt leaves the Game mid-way. Nothing is lost: the Trace is written after every Placement.
+- Run `uv run relay` again the same day to resume the Daily from its jar and Trace. A Practice Game resumes with `uv run relay --resume runs/practice/<player>/<timestamp>`.
+- On resume, the Trace is replayed and checked against the game's page. If the game took a word that the Trace never recorded (a crash between the two), that word is recovered from the page. Its scores are then only its drawn Links, and the Trace gets a `recovered` incident.
+- If the site errors or our Board disagrees with the game (`RulesMismatch`), the relay writes an `incident` line to the Trace, prints the Game directory and exits. Run it again to resume. If it fails again, stop and investigate: don't start a fresh cookie, because that would be a second attempt at the Daily.
+- A finished Game (Trace has `game_end`) is refused: one attempt per Player per Daily.
+
 ## Smoke test
 
 Checks the Linxicon adapter against the live site (spec §3) on Practice Games only. It never touches the Daily. Results go in [`smoke-test.md`](smoke-test.md).
