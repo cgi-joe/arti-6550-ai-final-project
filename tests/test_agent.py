@@ -5,7 +5,7 @@ import json
 import httpx
 import pytest
 
-from linxicon_agent.agent.loop import Agent, CandidateExhausted, play_game
+from linxicon_agent.agent.loop import MAX_BATCHES, Agent, CandidateExhausted, play_game
 from linxicon_agent.agent.openrouter import OpenRouterClient, OpenRouterError
 from linxicon_agent.env.environment import FakeEnvironment, Game
 from linxicon_agent.trace.trace import TraceWriter, read_trace
@@ -208,18 +208,19 @@ def test_each_retry_names_every_candidate_filtered_earlier_in_the_turn(tmp_path)
                         {"word": "writing", "filter_reason": "on_board"}]
 
 
-def test_five_empty_batches_leave_an_incident_without_spending_a_placement(tmp_path):
-    model = RecordedModel(*[{"candidates": [candidate("twenty")]}] * 5)
+def test_max_batches_with_no_survivor_leave_an_incident_without_spending_a_placement(tmp_path):
+    assert MAX_BATCHES == 10
+    model = RecordedModel(*[{"candidates": [candidate("twenty")]}] * MAX_BATCHES)
     env = FakeEnvironment("twenty", "writing", {})
     path = tmp_path / "trace.jsonl"
     with model.client() as client, TraceWriter(path, player="a", game=Game("practice")) as trace:
-        with pytest.raises(CandidateExhausted, match="5 allowed batches"):
+        with pytest.raises(CandidateExhausted, match="10 allowed batches"):
             play_game(env, Game("practice"), Agent(client, generator="a"), trace)
     events = read_trace(path)
     assert [e["event"] for e in events] == ["game_start", "turn", "incident"]
-    assert events[1]["selected"] is None and events[1]["llm"]["cost_usd"] == pytest.approx(0.0001)
+    assert events[1]["selected"] is None and events[1]["llm"]["cost_usd"] == pytest.approx(0.0002)
     assert events[-1]["placements_used"] == 0
-    assert len(model.requests) == 5
+    assert len(model.requests) == MAX_BATCHES
 
 
 def test_startup_failure_records_an_incident_and_preserves_the_error(tmp_path):

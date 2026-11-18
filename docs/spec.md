@@ -32,7 +32,7 @@ One `noul` per Candidate ("strongly related in meaning?"), batched one request p
 
 Shared rules card + Board-by-Side prompt aimed at the Anchor Pair (switch after 2 turns without a new Link). JSON output with `intended_links`, no chain of thought; the model's default sampling (planned: temperature 0.7, regeneration 1.0, but no OpenRouter endpoint for Haiku 5.5 accepts `temperature`). Shared filtering (lowercase/trim → `^[a-z]{3,15}$` → on Board → Refused this game → KB `is_invalid` → batch duplicates).
 
-Generators (k = 10 except (a)): (a) places 1 word; (b) proposes 10 and picks; (c) proposes 10 with self-reported P_S/P_T; (J) proposes 10, Jev scores them. (c) and (J) share V = P_S·P_T + λ(P_S·m_T + P_T·m_S), λ = 0.5, τ = 0.25; below τ regenerate once, then place the best across both batches. Never quit early: while no Candidate survives filtering (any generator), regenerate up to 5 batches per turn; these don't count as the below-τ regeneration. KB enters as prompt hints only (known bridges, partners, hubs), no bypass. — [What happens in one agent turn?](https://github.com/cgi-joe/linxicon_agent/issues/9)
+Generators (k = 10 except (a)): (a) places 1 word; (b) proposes 10 and picks; (c) proposes 10 with self-reported P_S/P_T; (J) proposes 10, Jev scores them. (c) and (J) share V = P_S·P_T + λ(P_S·m_T + P_T·m_S), λ = 0.5, τ = 0.25; below τ regenerate once, then place the best across both batches. Never quit early: while no Candidate survives filtering (any generator), regenerate up to 10 batches per turn; these don't count as the below-τ regeneration. KB enters as prompt hints only (known bridges, partners, hubs), no bypass. — [What happens in one agent turn?](https://github.com/cgi-joe/linxicon_agent/issues/9)
 
 ## 6. Knowledge Base
 

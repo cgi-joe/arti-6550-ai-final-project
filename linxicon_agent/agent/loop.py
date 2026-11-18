@@ -20,7 +20,7 @@ from linxicon_agent.trace.trace import TraceWriter
 
 
 # Batches a turn may request while no Candidate survives (spec §5: never quit early).
-MAX_BATCHES = 5
+MAX_BATCHES = 10
 
 
 class CandidateExhausted(RuntimeError):
