@@ -66,8 +66,8 @@ The envelope contains exactly one Candidate for (a), or ten for (b).
 
 Filtering follows the spec order: normalize, word format, on the Board,
 Refused earlier in this Game, Knowledge Base invalidity, and batch duplicates.
-`Agent(..., is_invalid=lookup)` supplies the Knowledge Base filter hook;
-without it, that check is off. There is no top-up of a partly filtered batch.
+`Agent(..., kb=knowledge_base)` supplies that check (`is_invalid=lookup` overrides it);
+without a Knowledge Base, the check is off. There is no top-up of a partly filtered batch.
 
 Generator (b) places its normalized `pick` if that word survives. If its pick
 is filtered out or absent from the batch, it places the first surviving
@@ -101,8 +101,7 @@ Each `turn` records the Anchor Pair, raw and normalized Candidates, intended
 Links, filter reasons, batch numbers, requested pick, selected word, output
 errors, regeneration, and per-call plus total LLM billing and latency.
 The following `placement` event records the Links actually added and evicted.
-Knowledge Base hints and runner commands belong
-to their subsequent slices.
+Runner commands belong to their subsequent slices.
 
 ## Generators (c) and (J)
 
@@ -151,6 +150,47 @@ batched requests ($0.0095) and saved them to
 those saved answers at no cost. The map file records the model, the pair count and
 a `source_sha256` of its inputs. Its own SHA-256 goes into every (J) turn.
 A new Jev model needs a new map: delete nothing; run `fit-calibration --model <id>`.
+
+## Knowledge Base
+
+`linxicon_agent/kb/store.py` (spec §6, issue #8). Each agent has its own private
+`KnowledgeBase`, stored as one append-only JSONL file. Each line is one observation
+dated with its Game id and day:
+- `{"kind": "game"}` marks a recorded Game.
+- `{"kind": "pair", "a", "b", "score", "linked"}` is a Pair Score from that Game. `a` and `b`
+  are sorted, and `linked` says whether the Link was drawn when the pair was scored.
+- `{"kind": "invalid", "word"}` is a word Refused as invalid.
+
+| Condition | Open with |
+|---|---|
+| off | `KnowledgeBase.off()`: every lookup is empty, there is no prompt block, and nothing is written |
+| Daily-learned | `KnowledgeBase.open(path, before=day, writable=True)` on a new file |
+| Practice-frozen | `KnowledgeBase.open(checkpoint, before=day)`: read-only, and a write raises `PermissionError` |
+| Practice + Daily | `KnowledgeBase.fork(checkpoint, path, before=day)`: a copy, never over an existing file |
+
+`before=day` reads only lines dated before that day, so a Daily on day d sees the KB
+as it stood after day d−1. Practice runs open it with no `before`, so each game sees
+the writes of the games before it. `record_game(trace_events, game_id=, day=)`
+writes a Game from its Trace. It raises without a `game_end`, so an unfinished or
+crashed Game writes nothing. Recording a Game id a second time adds nothing. The
+runner calls it after `play_game` returns. The Agent never writes.
+
+Lookups: `pair_score(a, b)`, `known_partners(word, n)` (score ≥ 0.3995, strongest
+first), `hub_words(n)` (most distinct drawn Links, ties alphabetical) and `is_invalid`.
+`hints(observation)` builds the prompt's `knowledge_base` block, in this order:
+- `known_bridges`: words known to Link to a Start Side word and a Target Side word.
+- `known_partners`: up to 5 per word, for the start word, the target word and the
+  8 most recently Linked Side words.
+- `hub_words`: up to 10.
+
+Board and Refused words are dropped from all three. Each turn's Trace has
+`kb_hints` (the block as sent) and `kb_hint`, the kind of hint that named the placed
+word: `bridge`, then `partner`, then `hub`, or `null`.
+
+For (J), a known Pair Score replaces Jev's p for that pair: 1 if it is ≥ 0.3995,
+otherwise 0. Jev is asked only about pairs the KB doesn't know. Each Candidate records
+`p_kb` (the known scores), `p_raw` (Jev, for the other pairs) and the final `p`. For (c), the KB
+reaches the agent only through the prompt.
 
 ## Verification
 
