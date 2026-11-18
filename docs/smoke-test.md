@@ -16,11 +16,11 @@ Pair `twenty/writing`, won with the bridge `note`, `write`, the first pair tried
 | Retry after a won round replays the pair | PASS |
 | Retry after a lost round replays the pair | PASS |
 | Retry 20 times in a row | PASS |
-| Retry on a day-old round | pending: due after 2026-11-18 16:01 UTC |
+| Retry on a day-old round (26.1 h, run 2026-11-18) | PASS |
 
 Each replay has the same pair, a new `roundId`, revision 0, status `in_progress` and a Board of only the two pair words.
 
-**Verdict so far:** same-cookie retry works. Unless the day-old check fails, S8 uses shared, paired Practice pairs.
+**Verdict:** same-cookie retry works, including on a day-old round. S8 uses shared, paired Practice pairs, and the Practice statistics are paired.
 
 ## Findings along the way
 
