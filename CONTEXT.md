@@ -16,6 +16,10 @@ _Avoid_: Daily puzzle, live game (both Game types are live)
 A randomly generated Linxicon puzzle from the site's Practice mode. Plentiful, so it is used for volume and for building up knowledge.
 _Avoid_: Demo Game, random game
 
+**Pair Set**:
+A fixed, recorded list of Practice Game pairs, each kept on its own cookie so any Player can replay it later: Linxicon replays a Practice pair only on the cookie that holds it.
+_Avoid_: Pair list, pair pool
+
 **Practice-train Set**:
 A fixed, recorded sequence of Practice Game pairs that agents play with their Knowledge Base on, to build it up before evaluation.
 _Avoid_: Training data, warm-up games

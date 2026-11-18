@@ -7,7 +7,8 @@ to start from that Player's settings. Its Knowledge Base comes from `--kb`:
 written after each completed Game). Roster KB files are never opened writable.
 
 Each run goes in `runs/trials/<name>/<UTC timestamp>/`: `manifest.json`,
-`kb.jsonl` for a fork, and one directory per Game (`jar.json`, `trace.jsonl`).
+`kb.jsonl` for a fork, and one directory per Game (`trace.jsonl`, and
+`jar.json` unless the Game plays on a pair set's cookie, see `pair_sets`).
 The manifest, the Traces and the run's ledger lines carry `trial: true`, and
 trial spend has its own cap.
 """
@@ -30,7 +31,7 @@ import httpx
 from linxicon_agent.adapter.client import LinxiconClient
 from linxicon_agent.agent.loop import play_game
 from linxicon_agent.env.environment import Environment, Game, LinxiconEnvironment
-from linxicon_agent.runner import players, record_daily
+from linxicon_agent.runner import pair_sets, players, record_daily
 from linxicon_agent.runner.run_daily import DEFAULT_CONFIG, DEFAULT_RUNS, Config
 from linxicon_agent.runner.spend import SpendGuard
 from linxicon_agent.trace.trace import TraceWriter, read_trace, write_manifest
@@ -45,15 +46,24 @@ Trial runs played under an audit flag (spec §8). Analysis excludes them by defa
 """
 
 
-def _games(spec: str) -> list[Game]:
-    kind, _, count = spec.partition(":")
-    if kind == "practice" and count.isdigit() and int(count) > 0:
-        return [Game("practice")] * int(count)
-    if kind == "practice-train" and re.fullmatch(r"\d+\.\.\d+", count):
-        raise ValueError("the Practice-train Set is not recorded yet; practice-train:i..j plays it once S8 has")
-    if kind == "practice-eval":
-        raise ValueError("Practice-eval is held out: it is the yardstick, and its pairs replay on the Roster's "
+PRACTICE_EVAL_REFUSED = ("Practice-eval is held out: it is the yardstick, and its pairs replay on the Roster's "
                          "shared cookie")
+
+
+def _games(spec: str, runs: Path, repeat: int) -> list[tuple[Game, pair_sets.SetPair | None, dict[str, Any]]]:
+    """Each Game to play, the set pair whose cookie it plays on (if any), and its Trace tags."""
+    kind, _, arg = spec.partition(":")
+    if kind == "practice" and arg.isdigit() and int(arg) > 0:
+        return [(Game("practice"), None, {})] * int(arg)
+    if kind == "practice-train" and re.fullmatch(r"\d+\.\.\d+", arg):
+        raise ValueError("the Practice-train Set is not recorded yet; practice-train:i..j plays it once S8 has")
+    if kind == "practice-eval" or spec == "set:practice-eval":
+        raise ValueError(PRACTICE_EVAL_REFUSED)
+    if spec == "set:practice-train":
+        raise ValueError("the Practice-train Set plays through --games practice-train:i..j")
+    if kind == "set" and arg:
+        return [(Game("practice", pair=(p.tl, p.br)), p, {"pair_set": arg, "pair_n": p.n, "rep": rep})
+                for p in pair_sets.load(runs, arg) for rep in range(1, repeat + 1)]
     raise ValueError(f"unknown --games {spec!r}")
 
 
@@ -105,7 +115,8 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
     """`environment` (tests): play it instead of linxicon.com, given the Placement Budget."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--player", type=Path, required=True, help="the Trial Agent's TOML")
-    parser.add_argument("--games", help="practice:N (practice-train:i..j once S8 records the set)")
+    parser.add_argument("--games", help="practice:N or set:<name> (practice-train:i..j once S8 records the set)")
+    parser.add_argument("--repeat", type=int, default=1, help="with set:<name>, play each pair this many times")
     parser.add_argument("--kb", default="none",
                         help="none | ro:<path>[@YYYY-MM-DD] | fork:<path>[@YYYY-MM-DD] (default: none)")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
@@ -121,6 +132,8 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
         parser.error("an audit needs --purpose, for the audit register")
     if bool(args.games) == args.allow_daily:
         parser.error("give either --games or --allow-daily")
+    if args.repeat < 1 or (args.repeat != 1 and not (args.games or "").startswith("set:")):
+        parser.error("--repeat replays a pair set's pairs: use it with --games set:<name>")
     config = Config.load(args.config)
     if config.trial_cap_usd is None:
         parser.error(f"{args.config} has no [spend] trial_cap_usd, the trials' own spend cap")
@@ -143,9 +156,10 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
             if unfinished := [p for p in config.players if not _finished(day_dir / p / "trace.jsonl")]:
                 raise ValueError(f"--allow-daily: the Roster has not finished Daily #{pair.game_id}: "
                                  + ", ".join(unfinished))
-            games, day, flag = [Game("daily")], date.fromisoformat(pair.date), f"--allow-daily (Daily #{pair.game_id})"
+            games = [(Game("daily"), None, {})]
+            day, flag = date.fromisoformat(pair.date), f"--allow-daily (Daily #{pair.game_id})"
         else:
-            games, day, flag = _games(args.games), now.date(), None
+            games, day, flag = _games(args.games, args.runs, args.repeat), now.date(), None
         name, settings = _player(args.player, config)
         if args.kb.partition(":")[0] not in ("none", "ro", "fork"):
             raise ValueError(f"--kb must be none, ro:<path> or fork:<path>, not {args.kb!r}")
@@ -157,8 +171,8 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
         parser.error(str(e))
 
     audit = args.allow_daily
-    write_manifest(run_dir, player=name, trial=True, audit=audit, games=args.games or "daily", kb=args.kb,
-                   budget=args.budget, purpose=args.purpose, **players.manifest_fields(settings))
+    write_manifest(run_dir, player=name, trial=True, audit=audit, games=args.games or "daily", repeat=args.repeat,
+                   kb=args.kb, budget=args.budget, purpose=args.purpose, **players.manifest_fields(settings))
     if audit:
         _register(args.runs / "audits.md", day=now.date(), run_dir=str(run_dir.relative_to(args.runs)), flag=flag,
                   settings=", ".join(f"{k}={v}" for k, v in settings.items()) + f", kb={args.kb}", purpose=args.purpose)
@@ -166,16 +180,18 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
                        trial=True)
     with players.agent(settings, model=config.model, guard=guard, tags={"run": run, "player": name}, kb=kb,
                        openrouter_transport=openrouter_transport, jev_transport=jev_transport) as agent:
-        for i, game in enumerate(games, 1):
+        for i, (game, set_pair, tags) in enumerate(games, 1):
             game_dir = run_dir / f"{i:02d}"
             with ExitStack() as stack:
+                if set_pair:
+                    stack.enter_context(pair_sets.hold(set_pair))
                 trace = stack.enter_context(TraceWriter(game_dir / "trace.jsonl", player=name, game=game,
-                                                        trial=True, audit=audit))
+                                                        trial=True, audit=audit, **tags))
                 if environment:
                     env = environment(args.budget)
                 else:
-                    env = LinxiconEnvironment(stack.enter_context(LinxiconClient(game_dir / "jar.json")),
-                                              budget=args.budget)
+                    jar = set_pair.jar if set_pair else game_dir / "jar.json"
+                    env = LinxiconEnvironment(stack.enter_context(LinxiconClient(jar)), budget=args.budget)
                 try:
                     play_game(env, game, agent, trace)
                 except Exception as e:

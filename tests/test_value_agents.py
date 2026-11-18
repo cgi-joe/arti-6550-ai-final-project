@@ -194,6 +194,25 @@ def test_generator_j_places_the_first_batch_best_when_the_regeneration_is_unusab
     assert turn["attempts"][1]["error"]
 
 
+def test_generator_j_regenerates_past_empty_batches_and_still_gets_one_below_tau_retry(tmp_path, calibration):
+    # Batches with no survivor don't use up the below-τ regeneration.
+    model = RecordedModel(*[{"candidates": [candidate("twenty")] * 10}] * 2,
+                          {"candidates": [candidate(w) for w in WORDS]},
+                          {"candidates": [candidate(w) for w in MORE_WORDS]})
+    jev = RecordedJev({("twenty", "note"): 0.95})
+    env = FakeEnvironment("twenty", "writing", {("note", "twenty"): 0.6}, budget=1)
+    path = tmp_path / "trace.jsonl"
+    with model.client() as llm, jev.client() as client, \
+            TraceWriter(path, player="J", game=Game("practice")) as trace:
+        result = play_game(env, Game("practice"), Agent(llm, generator="J", jev=client, calibration=calibration), trace)
+
+    assert [p.word for p in result.placements] == ["note"]
+    turn = next(e for e in read_trace(path) if e["event"] == "turn")
+    assert turn["selection_reason"] == "best_of_both"
+    assert [a["batch"] for a in turn["attempts"]] == [0, 1, 2, 3]
+    assert len(model.requests) == 4 and len(jev.requests) == 4
+
+
 def test_generator_j_traces_the_turn_s_jev_wait_not_the_sum_of_its_parallel_calls(tmp_path, calibration):
     model = RecordedModel({"candidates": [candidate(w) for w in WORDS]})
     jev = RecordedJev({("twenty", "score"): 0.9, ("writing", "score"): 0.9})

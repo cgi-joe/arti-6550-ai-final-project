@@ -74,11 +74,16 @@ is filtered out or absent from the batch, it places the first surviving
 Candidate and records `requested_pick` and `selection_reason="pick_filtered"`.
 This fills an unspecified case without an extra model call.
 
-An empty batch triggers one regeneration. Its prompt names the failed
-Candidates; sampling is the model's default for both calls, because no
-OpenRouter endpoint for Haiku 5.5 accepts `temperature`. Invalid JSON, a schema mismatch, or a truncated completion consumes
-that same regeneration allowance. An API failure stops the turn immediately.
-Two unusable batches raise `CandidateExhausted`; no word is invented and no
+An empty batch triggers a regeneration, repeated until a Candidate survives,
+up to 10 batches per turn. Each retry prompt names every Candidate filtered so
+far in the turn, not just the last batch's, and repeats that nothing in
+`dont_repeat` may be proposed (the Pilot saw (a) alternate between two Refused
+words when only the last batch was named). Sampling is
+the model's default for every call, because no OpenRouter endpoint for Haiku 5.5
+accepts `temperature`. Invalid JSON, a schema mismatch, or a truncated completion
+counts as an empty batch. An API failure stops the turn immediately.
+For (c) and (J), empty batches don't use up the one below-τ regeneration.
+Ten unusable batches raise `CandidateExhausted`; no word is invented and no
 Placement is spent. Any valid Candidate keeps the Game running to its normal
 win or Placement Budget limit.
 

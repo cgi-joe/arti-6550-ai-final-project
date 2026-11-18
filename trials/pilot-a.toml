@@ -1,0 +1,2 @@
+# Pilot repeat check (spec §7, S7): (a) on the pilot-repeat pair set, each pair 5 times.
+fork = "a"

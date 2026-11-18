@@ -5,7 +5,7 @@ import json
 import httpx
 import pytest
 
-from linxicon_agent.agent.loop import Agent, CandidateExhausted, play_game
+from linxicon_agent.agent.loop import MAX_BATCHES, Agent, CandidateExhausted, play_game
 from linxicon_agent.agent.openrouter import OpenRouterClient, OpenRouterError
 from linxicon_agent.env.environment import FakeEnvironment, Game
 from linxicon_agent.trace.trace import TraceWriter, read_trace
@@ -176,18 +176,51 @@ def test_generator_b_falls_back_to_first_survivor_if_its_pick_was_filtered(tmp_p
     assert len(model.requests) == 1
 
 
-def test_two_empty_batches_leave_an_incident_without_spending_a_placement(tmp_path):
-    model = RecordedModel({"candidates": [candidate("twenty")]}, {"candidates": [candidate("writing")]})
+def test_empty_batches_keep_regenerating_until_a_candidate_survives(tmp_path):
+    model = RecordedModel(*[{"candidates": [candidate("twenty")]}] * 3, "not json",
+                          {"candidates": [candidate("note", "twenty", "writing")]})
+    env = FakeEnvironment("twenty", "writing", {("note", "twenty"): 0.8, ("note", "writing"): 0.7})
+    path = tmp_path / "trace.jsonl"
+    with model.client() as client, TraceWriter(path, player="a", game=Game("practice")) as trace:
+        result = play_game(env, Game("practice"), Agent(client, generator="a"), trace)
+    assert result.status == "won" and result.placements_used == 1
+    turn = next(e for e in read_trace(path) if e["event"] == "turn")
+    assert turn["selected"] == "note" and turn["regenerated"] is True
+    assert [a["batch"] for a in turn["attempts"]] == [0, 1, 2, 3, 4]
+    assert turn["llm"]["cost_usd"] == pytest.approx(0.0001)
+    assert len(model.requests) == 5
+
+
+def test_each_retry_names_every_candidate_filtered_earlier_in_the_turn(tmp_path):
+    # Seen in the Pilot: (a) alternated between two Refused words because each retry named only the last one.
+    model = RecordedModel({"candidates": [candidate("twenty")]}, "not json",
+                          {"candidates": [candidate("writing")]},
+                          {"candidates": [candidate("note", "twenty", "writing")]})
+    env = FakeEnvironment("twenty", "writing", {("note", "twenty"): 0.8, ("note", "writing"): 0.7})
+    path = tmp_path / "trace.jsonl"
+    with model.client() as client, TraceWriter(path, player="a", game=Game("practice")) as trace:
+        play_game(env, Game("practice"), Agent(client, generator="a"), trace)
+    feedback = [r["messages"][-1]["content"] for r in model.requests[1:]]
+    assert all("dont_repeat" in f for f in feedback)
+    assert "twenty" in feedback[1] and "unusable" in feedback[1]
+    rejected = json.loads(feedback[2][feedback[2].index("["):])
+    assert rejected == [{"word": "twenty", "filter_reason": "on_board"},
+                        {"word": "writing", "filter_reason": "on_board"}]
+
+
+def test_max_batches_with_no_survivor_leave_an_incident_without_spending_a_placement(tmp_path):
+    assert MAX_BATCHES == 10
+    model = RecordedModel(*[{"candidates": [candidate("twenty")]}] * MAX_BATCHES)
     env = FakeEnvironment("twenty", "writing", {})
     path = tmp_path / "trace.jsonl"
     with model.client() as client, TraceWriter(path, player="a", game=Game("practice")) as trace:
-        with pytest.raises(CandidateExhausted, match="two allowed batches"):
+        with pytest.raises(CandidateExhausted, match="10 allowed batches"):
             play_game(env, Game("practice"), Agent(client, generator="a"), trace)
     events = read_trace(path)
     assert [e["event"] for e in events] == ["game_start", "turn", "incident"]
-    assert events[1]["selected"] is None and events[1]["llm"]["cost_usd"] == 0.00004
+    assert events[1]["selected"] is None and events[1]["llm"]["cost_usd"] == pytest.approx(0.0002)
     assert events[-1]["placements_used"] == 0
-    assert len(model.requests) == 2
+    assert len(model.requests) == MAX_BATCHES
 
 
 def test_startup_failure_records_an_incident_and_preserves_the_error(tmp_path):
