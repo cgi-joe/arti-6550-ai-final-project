@@ -21,7 +21,8 @@ def twenty_writing(budget):
 
 class ScriptedModel:
     """A stand-in for OpenRouter: proposes the first scripted word not yet on the Board or Refused,
-    padded with a Board word (filtered out) for the generators that propose 10."""
+    padded with a Board word (filtered out) for the generators that propose 10. Out of words, it
+    proposes only Board words, so the turn ends in CandidateExhausted."""
 
     def __init__(self, words, cost=0.001):
         self.words, self.cost = words, cost
@@ -33,7 +34,7 @@ class ScriptedModel:
         body = json.loads(request.content)
         state = json.loads(body["messages"][1]["content"].split("\n")[0])  # a regeneration appends feedback
         self.states.append(state)
-        word = next(w for w in self.words if w not in state["dont_repeat"])
+        word = next((w for w in self.words if w not in state["dont_repeat"]), state["dont_repeat"][0])
         props = body["response_format"]["json_schema"]["schema"]["properties"]
         extra = {"p_start": 0.9, "p_target": 0.9} if "p_start" in props["candidates"]["items"]["properties"] else {}
         output = {"candidates": [{"word": word, "intended_links": [], **extra}]

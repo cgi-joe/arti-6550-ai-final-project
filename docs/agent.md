@@ -183,7 +183,8 @@ lines, such as a Warm-up Checkpoint's, are always read, even if the Checkpoint w
 finished that same day. Practice runs open the KB with no `before`, so each game sees the
 writes of the games before it. `record_game(trace_events, game_id=, day=)`
 writes a Game from its Trace. It raises without a `game_end`, so an unfinished or
-crashed Game writes nothing. Recording a Game id a second time adds nothing. The
+crashed Game writes nothing. A Game stopped by `CandidateExhausted` counts as completed
+(unsolved, spec §7) and is written. Recording a Game id a second time adds nothing. The
 runner calls it after `play_game` returns. The Agent never writes.
 
 Lookups: `pair_score(a, b)`, `known_partners(word, n)` (score ≥ 0.3995, strongest

@@ -110,6 +110,22 @@ def test_an_unfinished_game_is_played_again_and_writes_the_kb_once(lab, capsys):
     assert kb_games(train / "kb.jsonl") == ["practice-train/c/001", "practice-train/c/002"]
 
 
+def test_a_game_stopped_by_candidate_exhausted_counts_as_unsolved_and_is_not_replayed(lab, capsys):
+    assert run(lab, "--generators", "c", "--to", "1", model=ScriptedModel([])) == 0  # only Board words
+    train = lab / "runs" / "practice-train" / "c"
+    stopped = read_trace(train / "001" / "trace.jsonl")
+    assert stopped[-1]["event"] == "incident" and stopped[-1]["error_type"] == "CandidateExhausted"
+    assert "train-c: pair 1 stopped (CandidateExhausted): unsolved" in capsys.readouterr().out
+    assert kb_games(train / "kb.jsonl") == ["practice-train/c/001"]  # a played Game, so the KB learns from it
+
+    model = ScriptedModel(["note", "write"])
+    assert run(lab, "--generators", "c", "--to", "2", model=model) == 0
+    assert model.calls == 2  # pair 2 only
+    assert read_trace(train / "001" / "trace.jsonl") == stopped
+    assert not list((train / "001").glob("trace.stopped-*"))
+    assert kb_games(train / "kb.jsonl") == ["practice-train/c/001", "practice-train/c/002"]
+
+
 def test_both_trainers_play_on_the_roster_spend_cap(lab):
     assert run(lab, "--to", "1") == 0
 

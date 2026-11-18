@@ -69,6 +69,11 @@ def read_trace(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text().splitlines() if line]
 
 
+def stopped(events: list[dict[str, Any]]) -> bool:
+    """Whether the Game ended in `CandidateExhausted`: an outcome (unsolved), not an infrastructure stop (spec §7)."""
+    return bool(events) and events[-1]["event"] == "incident" and events[-1].get("error_type") == "CandidateExhausted"
+
+
 def placements(events: list[dict[str, Any]]) -> list[Placement]:
     """The Placements a Trace records, in order (what `resume` needs)."""
     return [Placement(e["n"], e["word"], e["outcome"], e["reason"], tuple((w, s) for w, s in e["scores"]))

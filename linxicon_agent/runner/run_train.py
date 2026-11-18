@@ -6,7 +6,8 @@ Each plays with the settings of the Roster Players that use its Checkpoints
 trainer plays the set's pairs in order, each on the pair's own cookie (see
 `pair_sets`), and writes each completed Game to its Knowledge Base. After
 Game n, for each n in CHECKPOINTS, it freezes a copy of that KB as Warm-up
-Checkpoint n.
+Checkpoint n. A Game stopped by `CandidateExhausted` counts as played and
+unsolved (spec §7): it is written to the KB and never played again.
 
 Each trainer lives in `runs/practice-train/<generator>/`: `manifest.json`,
 `kb.jsonl`, one directory per pair (`001/trace.jsonl`, ...) and
@@ -31,14 +32,14 @@ from typing import Any
 import httpx
 
 from linxicon_agent.adapter.client import LinxiconClient
-from linxicon_agent.agent.loop import play_game
+from linxicon_agent.agent.loop import CandidateExhausted, play_game
 from linxicon_agent.env.environment import Environment, Game, LinxiconEnvironment
 from linxicon_agent.kb.store import KnowledgeBase
 from linxicon_agent.runner import pair_sets, players
 from linxicon_agent.runner.rate_limit import RateLimiter
 from linxicon_agent.runner.run_daily import DEFAULT_CONFIG, DEFAULT_RUNS, Config
 from linxicon_agent.runner.spend import SpendGuard
-from linxicon_agent.trace.trace import TraceWriter, read_trace, write_manifest
+from linxicon_agent.trace.trace import TraceWriter, read_trace, stopped, write_manifest
 
 TRAIN_SET = "practice-train"
 CHECKPOINTS = (5, 10, 20, 25, 50, 75, 100)
@@ -65,7 +66,7 @@ def _freeze(source: Path, to: Path) -> None:
 
 
 def _finished(events: list[dict[str, Any]]) -> bool:
-    return any(e["event"] == "game_end" for e in events)
+    return any(e["event"] == "game_end" for e in events) or stopped(events)
 
 
 def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTransport | None = None,
@@ -118,7 +119,10 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
                         else:
                             client = stack.enter_context(LinxiconClient(pair.jar, throttle=limiter.wait))
                             env = LinxiconEnvironment(client, budget=BUDGET)
-                        play_game(env, game, agent, trace)
+                        try:
+                            play_game(env, game, agent, trace)
+                        except CandidateExhausted:
+                            print(f"{name}: pair {pair.n} stopped (CandidateExhausted): unsolved")
                 # Also after a finished Game, in case the last run stopped before its KB write or Checkpoint.
                 kb.record_game(read_trace(trace_path), game_id=f"{TRAIN_SET}/{generator}/{pair.n:03d}",
                                day=datetime.now(UTC).date())
