@@ -7,8 +7,13 @@ in `runs/ledger.jsonl`, and the spend guard stops the run before the ledger
 passes the config's cap. Running again resumes unfinished Players and skips
 finished ones. Results stay hidden until `--human-done` marks the day.
 
+A Player with a Knowledge Base (`kb` in its config, see `players.open_kb`) keeps
+its own file in `runs/kb/<player>.jsonl`, and each completed Game is written to
+it. The Daily on day d reads only Daily lines from before d.
+
 With `--dry-run` the Players play the FakeEnvironment instead, under
-`runs/dry-run/<UTC date>/<player>/`; the LLM calls are real and go in the
+`runs/dry-run/<UTC date>/<player>/`, with their Knowledge Bases in
+`runs/dry-run/<UTC date>/kb/`; the LLM and Jev calls are real and go in the
 ledger.
 """
 
@@ -21,22 +26,21 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
 import httpx
 
 from linxicon_agent.adapter.client import LinxiconClient
-from linxicon_agent.agent.loop import Agent, play_game
-from linxicon_agent.agent.openrouter import OpenRouterClient
+from linxicon_agent.agent.loop import play_game
 from linxicon_agent.env.environment import (
     Environment,
     FakeEnvironment,
     Game,
     LinxiconEnvironment,
 )
-from linxicon_agent.runner import record_daily
+from linxicon_agent.runner import players, record_daily
 from linxicon_agent.runner.rate_limit import RateLimiter
 from linxicon_agent.runner.spend import SpendGuard
 from linxicon_agent.trace.trace import (
@@ -58,12 +62,14 @@ class Config:
     cap_usd: float
     reserve_usd: float  # the most one OpenRouter call is expected to cost
     players: dict[str, dict[str, Any]]
+    trial_cap_usd: float | None = None  # trials' and audits' own cap (run-trial)
 
     @classmethod
     def load(cls, path: Path) -> Config:
         raw = tomllib.loads(path.read_text())
-        return cls(raw["model"], raw["rate"], raw["spend"]["cap_usd"], raw["spend"]["reserve_usd"],
-                   raw["players"])
+        spend = raw["spend"]
+        return cls(raw["model"], raw["rate"], spend["cap_usd"], spend["reserve_usd"], raw["players"],
+                   spend.get("trial_cap_usd"))
 
 
 def _fake(budget: int) -> Environment:
@@ -72,7 +78,7 @@ def _fake(budget: int) -> Environment:
 
 
 def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTransport | None = None,
-         fake_env: Callable[[int], Environment] = _fake) -> int:
+         jev_transport: httpx.BaseTransport | None = None, fake_env: Callable[[int], Environment] = _fake) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--runs", type=Path, default=DEFAULT_RUNS)
@@ -86,11 +92,17 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
     config = Config.load(args.config)
     if "human" in config.players:
         parser.error("'human' is the relay's Player; agent Players need other names")
+    for player, settings in config.players.items():
+        try:
+            players.check(settings)
+        except ValueError as e:
+            parser.error(f"{player}: {e}")
 
     game = Game("daily")
     if args.dry_run:
-        day = datetime.now(UTC).date().isoformat()
-        day_dir, run = args.runs / "dry-run" / day, f"dry-run-{day}"
+        day = datetime.now(UTC).date()
+        day_dir, run = args.runs / "dry-run" / day.isoformat(), f"dry-run-{day}"
+        kb_dir = day_dir / "kb"
     else:
         try:
             with httpx.Client(timeout=30, follow_redirects=True) as http:
@@ -101,6 +113,7 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
             return 1
         print(f"Daily #{pair.game_id} ({pair.date})")
         day_dir, run = args.runs / "daily" / str(pair.game_id), f"daily-{pair.game_id}"
+        day, kb_dir = date.fromisoformat(pair.date), args.runs / "kb"
     limiter = RateLimiter(config.rate)
     guard = SpendGuard(args.runs / "ledger.jsonl", cap_usd=config.cap_usd, reserve_usd=config.reserve_usd)
 
@@ -108,26 +121,32 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
         settings = config.players[player]
         game_dir = day_dir / player
         trace_path = game_dir / "trace.jsonl"
+        kb = players.open_kb(settings.get("kb", "none"), kb_dir / f"{player}.jsonl", before=day)
         history = None
         if trace_path.exists():
             events = read_trace(trace_path)
             if any(e["event"] == "game_end" for e in events):
+                if kb.writable:  # in case the last run stopped between the game_end and the write
+                    kb.record_game(events, game_id=run, day=day)
                 return
             if any(e["event"] == "game_start" for e in events):
                 history = placements(events)
         if not (game_dir / "manifest.json").exists():
-            write_manifest(game_dir, player=player, game_type=game.type, dry_run=args.dry_run, **settings)
+            write_manifest(game_dir, player=player, game_type=game.type, dry_run=args.dry_run,
+                           **players.manifest_fields(settings))
         with ExitStack() as stack:
-            llm = stack.enter_context(OpenRouterClient(
-                model=config.model, transport=openrouter_transport, before_call=guard.before_call,
-                on_usage=lambda usage: guard.record(usage, run=run, player=player)))
+            agent = stack.enter_context(players.agent(
+                settings, model=config.model, guard=guard, tags={"run": run, "player": player}, kb=kb,
+                openrouter_transport=openrouter_transport, jev_transport=jev_transport))
             trace = stack.enter_context(TraceWriter(trace_path, player=player, game=game))
             if args.dry_run:
                 env = fake_env(args.budget or 48)
             else:
                 client = stack.enter_context(LinxiconClient(game_dir / "jar.json", throttle=limiter.wait))
                 env = LinxiconEnvironment(client)
-            play_game(env, game, Agent(llm, generator=settings["generator"]), trace, history=history)
+            play_game(env, game, agent, trace, history=history)
+        if kb.writable:
+            kb.record_game(read_trace(trace_path), game_id=run, day=day)
 
     failed = 0
     with ThreadPoolExecutor(max_workers=len(config.players)) as pool:

@@ -1,0 +1,191 @@
+"""run-trial: a Trial Agent, any agent config outside the Roster, plays Practice Games.
+
+The Trial Agent's TOML holds Player settings (see `players`), an optional
+`name` (default: the file's stem) and an optional `fork = "<Roster Player>"`
+to start from that Player's settings. Its Knowledge Base comes from `--kb`:
+`none`, `ro:<path>` (read-only) or `fork:<path>` (a copy in the run directory,
+written after each completed Game). Roster KB files are never opened writable.
+
+Each run goes in `runs/trials/<name>/<UTC timestamp>/`: `manifest.json`,
+`kb.jsonl` for a fork, and one directory per Game (`jar.json`, `trace.jsonl`).
+The manifest, the Traces and the run's ledger lines carry `trial: true`, and
+trial spend has its own cap.
+"""
+
+from __future__ import annotations
+
+import argparse
+import itertools
+import re
+import sys
+import tomllib
+from collections.abc import Callable
+from contextlib import ExitStack
+from datetime import UTC, date, datetime
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from linxicon_agent.adapter.client import LinxiconClient
+from linxicon_agent.agent.loop import play_game
+from linxicon_agent.env.environment import Environment, Game, LinxiconEnvironment
+from linxicon_agent.runner import players, record_daily
+from linxicon_agent.runner.run_daily import DEFAULT_CONFIG, DEFAULT_RUNS, Config
+from linxicon_agent.runner.spend import SpendGuard
+from linxicon_agent.trace.trace import TraceWriter, read_trace, write_manifest
+
+PRACTICE_EVAL_CLOSED = Path("practice-eval") / "closed"  # under the runs directory
+REGISTER_HEAD = """# Audit register
+
+Trial runs played under an audit flag (spec §8). Analysis excludes them by default; the report lists every one.
+
+| Date | Run | Flag | Config | Purpose |
+|---|---|---|---|---|
+"""
+
+
+def _games(spec: str) -> list[Game]:
+    kind, _, count = spec.partition(":")
+    if kind == "practice" and count.isdigit() and int(count) > 0:
+        return [Game("practice")] * int(count)
+    if kind == "practice-train" and re.fullmatch(r"\d+\.\.\d+", count):
+        raise ValueError("the Practice-train Set is not recorded yet; practice-train:i..j plays it once S8 has")
+    if kind == "practice-eval":
+        raise ValueError("Practice-eval is held out: it is the yardstick, and its pairs replay on the Roster's "
+                         "shared cookie")
+    raise ValueError(f"unknown --games {spec!r}")
+
+
+def _player(path: Path, config: Config) -> tuple[str, dict[str, Any]]:
+    """The Trial Agent's name and its manifest fields: settings, and `forked_from` for a fork."""
+    settings = tomllib.loads(path.read_text())
+    name = settings.pop("name", path.stem)
+    if "kb" in settings:
+        raise ValueError("a Trial Agent's Knowledge Base comes from --kb, not its TOML")
+    if (source := settings.pop("fork", None)) is not None:
+        if source not in config.players:
+            raise ValueError(f"fork: no Roster Player {source!r} in the Roster config")
+        source_settings = {k: v for k, v in config.players[source].items() if k != "kb"}
+        settings = {**source_settings, **settings}
+    players.check(settings)
+    return name, settings | ({"forked_from": source} if source else {})
+
+
+def _fetch_daily_pair() -> record_daily.DailyPair:
+    with httpx.Client(timeout=30, follow_redirects=True) as http:
+        return record_daily.fetch_daily_pair(http)
+
+
+def _finished(trace_path: Path) -> bool:
+    return trace_path.exists() and any(e["event"] == "game_end" for e in read_trace(trace_path))
+
+
+def _new_run_dir(root: Path, now: datetime) -> Path:
+    """A run directory not used before, named by the run's UTC start (`-2`, `-3`, ... within one second)."""
+    stamp = now.strftime("%Y%m%dT%H%M%SZ")
+    return next(path for n in itertools.count(1)
+                if not (path := root / (stamp if n == 1 else f"{stamp}-{n}")).exists())
+
+
+def _register(path: Path, *, day: date, run_dir: str, flag: str, settings: str, purpose: str) -> None:
+    """Append one audit run to the audit register."""
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(REGISTER_HEAD)
+    cells = [day.isoformat(), run_dir, flag, settings, purpose]
+    with path.open("a") as f:
+        f.write("| " + " | ".join(c.replace("|", "\\|") for c in cells) + " |\n")
+
+
+def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTransport | None = None,
+         jev_transport: httpx.BaseTransport | None = None,
+         environment: Callable[[int], Environment] | None = None,
+         daily_pair: Callable[[], record_daily.DailyPair] = _fetch_daily_pair) -> int:
+    """`environment` (tests): play it instead of linxicon.com, given the Placement Budget."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--player", type=Path, required=True, help="the Trial Agent's TOML")
+    parser.add_argument("--games", help="practice:N (practice-train:i..j once S8 records the set)")
+    parser.add_argument("--kb", default="none",
+                        help="none | ro:<path>[@YYYY-MM-DD] | fork:<path>[@YYYY-MM-DD] (default: none)")
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    parser.add_argument("--runs", type=Path, default=DEFAULT_RUNS)
+    parser.add_argument("--budget", type=int, default=48, help="Placement Budget per Game")
+    parser.add_argument("--audit-eval", action="store_true",
+                        help="audit: play Practice-eval pairs (only once the Practice-eval Set is closed)")
+    parser.add_argument("--allow-daily", action="store_true",
+                        help="audit: play today's Daily (only once the Roster has finished it and --human-done is set)")
+    parser.add_argument("--purpose", help="why an audit runs, for the audit register")
+    args = parser.parse_args(argv)
+    if (args.audit_eval or args.allow_daily) and not args.purpose:
+        parser.error("an audit needs --purpose, for the audit register")
+    if bool(args.games) == args.allow_daily:
+        parser.error("give either --games or --allow-daily")
+    config = Config.load(args.config)
+    if config.trial_cap_usd is None:
+        parser.error(f"{args.config} has no [spend] trial_cap_usd, the trials' own spend cap")
+    now = datetime.now(UTC)
+    try:
+        if args.audit_eval:
+            if not (args.runs / PRACTICE_EVAL_CLOSED).exists():
+                raise ValueError(f"--audit-eval: the Practice-eval Set is not closed (no {PRACTICE_EVAL_CLOSED} "
+                                 "under the runs directory; it is written once every Roster Practice-eval run "
+                                 "has completed)")
+            raise ValueError("--audit-eval: playing Practice-eval pairs lands with the Practice-eval Set (S9)")
+        if args.allow_daily:
+            try:
+                pair = daily_pair()
+            except (record_daily.RecordError, httpx.HTTPError) as e:
+                raise ValueError(f"--allow-daily: could not read today's Daily: {e}") from e
+            day_dir = args.runs / "daily" / str(pair.game_id)
+            if not (day_dir / "human_done").exists():
+                raise ValueError(f"--allow-daily: Daily #{pair.game_id} is not marked --human-done yet")
+            if unfinished := [p for p in config.players if not _finished(day_dir / p / "trace.jsonl")]:
+                raise ValueError(f"--allow-daily: the Roster has not finished Daily #{pair.game_id}: "
+                                 + ", ".join(unfinished))
+            games, day, flag = [Game("daily")], date.fromisoformat(pair.date), f"--allow-daily (Daily #{pair.game_id})"
+        else:
+            games, day, flag = _games(args.games), now.date(), None
+        name, settings = _player(args.player, config)
+        if args.kb.partition(":")[0] not in ("none", "ro", "fork"):
+            raise ValueError(f"--kb must be none, ro:<path> or fork:<path>, not {args.kb!r}")
+        run_dir = _new_run_dir(args.runs / "trials" / name, now)
+        run = f"trial-{name}-{run_dir.name}"
+        # Like the Roster's: today's Daily lines stay hidden, so a trial can't see results before --human-done.
+        kb = players.open_kb(args.kb, run_dir / "kb.jsonl", before=day)
+    except ValueError as e:
+        parser.error(str(e))
+
+    audit = args.allow_daily
+    write_manifest(run_dir, player=name, trial=True, audit=audit, games=args.games or "daily", kb=args.kb,
+                   budget=args.budget, purpose=args.purpose, **players.manifest_fields(settings))
+    if audit:
+        _register(args.runs / "audits.md", day=now.date(), run_dir=str(run_dir.relative_to(args.runs)), flag=flag,
+                  settings=", ".join(f"{k}={v}" for k, v in settings.items()) + f", kb={args.kb}", purpose=args.purpose)
+    guard = SpendGuard(args.runs / "ledger.jsonl", cap_usd=config.trial_cap_usd, reserve_usd=config.reserve_usd,
+                       trial=True)
+    with players.agent(settings, model=config.model, guard=guard, tags={"run": run, "player": name}, kb=kb,
+                       openrouter_transport=openrouter_transport, jev_transport=jev_transport) as agent:
+        for i, game in enumerate(games, 1):
+            game_dir = run_dir / f"{i:02d}"
+            with ExitStack() as stack:
+                trace = stack.enter_context(TraceWriter(game_dir / "trace.jsonl", player=name, game=game,
+                                                        trial=True, audit=audit))
+                if environment:
+                    env = environment(args.budget)
+                else:
+                    env = LinxiconEnvironment(stack.enter_context(LinxiconClient(game_dir / "jar.json")),
+                                              budget=args.budget)
+                try:
+                    play_game(env, game, agent, trace)
+                except Exception as e:
+                    print(f"run-trial: {name} stopped in {game_dir}: {e}", file=sys.stderr)
+                    return 1
+            if kb.writable:
+                kb.record_game(read_trace(game_dir / "trace.jsonl"), game_id=f"{run}/{game_dir.name}",
+                               day=day)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

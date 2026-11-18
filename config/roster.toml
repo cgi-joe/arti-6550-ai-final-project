@@ -1,15 +1,31 @@
 # The Roster's agent Players for run-daily (spec §7, §8).
-# (c) and (J), each with 4 KB conditions, join when S5/S6 land.
+# kb: none (default) | daily-learned | ro:<path> | fork:<path> (see linxicon_agent/runner/players.py).
+# The Practice-frozen and Practice + Daily Players join once Warm-up Checkpoint 25 exists (S8).
 
 model = "anthropic/claude-haiku-5.5"
 rate = 2.5  # linxicon.com requests per second, all Players together
 
 [spend]
-cap_usd = 25.0     # the evaluation budget; counts every line already in runs/ledger.jsonl
-reserve_usd = 0.01 # held per OpenRouter call until its real cost is known
+cap_usd = 25.0      # the evaluation budget; counts every Roster line already in runs/ledger.jsonl
+reserve_usd = 0.01  # held per OpenRouter call until its real cost is known
+trial_cap_usd = 5.0 # run-trial's own cap (audits included); counts only trial lines
 
 [players.a]
 generator = "a"
 
 [players.b]
 generator = "b"
+
+[players.c-off]
+generator = "c"
+
+[players.J-off]
+generator = "J"
+
+[players.c-daily]
+generator = "c"
+kb = "daily-learned"
+
+[players.J-daily]
+generator = "J"
+kb = "daily-learned"

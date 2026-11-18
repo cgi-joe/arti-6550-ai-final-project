@@ -61,14 +61,67 @@ uv run run-daily --human-done           # after the human's game: show the agent
 - Each Player's Game lives in `runs/daily/<gameId>/<player>/` (`jar.json`, `trace.jsonl`, `manifest.json`), next to the human's. A dry run goes to `runs/dry-run/<UTC date>/<player>/` and plays a Fake pair with no Pair Scores, so its games never Link: it checks the plumbing, not the play.
 - Requests to linxicon.com share one rate across all Players (`rate` in the config, default 2.5/s), on top of each Player's own 1 s gap.
 - **Hidden results:** without `--human-done`, the run prints only how many Players have finished. Don't open the agents' Traces before the human plays. `--human-done` writes `runs/daily/<gameId>/human_done`. From then on, every `run-daily` that day prints each Player's status and Placements.
-- **Ledger:** every OpenRouter call, including a dry run's, adds one line to `runs/ledger.jsonl` (`run`, `player`, tokens, `cost_usd`, `request_id`). Total spend so far: `jq -s 'map(.cost_usd) | add' runs/ledger.jsonl`.
-- **Spend guard:** before each call, the run checks that the ledger's total, plus `reserve_usd` for each call in flight, stays within `cap_usd`. When it would not, each Player stops at its next call with a `spend cap` incident, and the run exits non-zero. To go on, raise the cap in the config (a deliberate decision), then run again.
+- **Knowledge Bases:** a Player's `kb` in the config picks its condition: `none` (the default), `daily-learned`, `ro:<path>` or `fork:<path>`. A Player with a KB keeps its own file, `runs/kb/<player>.jsonl`. Each completed Game is written to it (`record_game`), and a Daily on day d reads only Daily lines from before d. A dry run keeps its KBs in `runs/dry-run/<UTC date>/kb/`, never in `runs/kb/`. Never edit or delete a Roster KB file.
+- **Ledger:** every OpenRouter and Jev call, including a dry run's, adds one line to `runs/ledger.jsonl` (`run`, `player`, tokens, `cost_usd`, `request_id`; Jev lines also have `board_word`). See [Reading the ledger](#reading-the-ledger).
+- **Spend guard:** before each call, the run checks that the Roster's spend in the ledger (every line without `trial`), plus `reserve_usd` for each call in flight, stays within `cap_usd`. When it would not, each Player stops at its next call with a `spend cap` incident, and the run exits non-zero. To go on, raise the cap in the config (a deliberate decision), then run again.
 
 ### Incidents and resuming
 
 - When a Player stops (site error, `RulesMismatch`, OpenRouter error, spend cap), its Trace gets an `incident` line, and the other Players carry on. The run prints which Players stopped and exits non-zero.
 - Run `uv run run-daily` again the same day. Players whose Trace has `game_end` are skipped. Unfinished ones resume from their jar and Trace, as with the relay. Never delete a Player's `jar.json` to start over: that would be a second attempt at the Daily.
 - An OpenRouter error that says "reconcile billing before resume" means a call may have been charged without reaching the ledger. Check the OpenRouter activity page before you resume.
+
+## Trial Agents (`run-trial`)
+
+A Trial Agent is any agent configuration outside the Roster, used to tune λ, τ or prompts, or to reproduce a bug. Its Games never count in results, and it never writes to a Roster Player's Knowledge Base.
+
+```bash
+uv run run-trial --player trials/J-tau02.toml --games practice:5                       # fresh Practice Games, no KB
+uv run run-trial --player trials/J-tau02.toml --games practice:5 --kb ro:runs/kb/J-daily.jsonl
+uv run run-trial --player trials/J-tau02.toml --games practice:5 --kb fork:runs/kb/J-daily.jsonl@2026-11-20
+```
+
+- **The Trial Agent's TOML** holds the Player settings: `generator` (`a`, `b`, `c` or `J`), and optionally `lam`, `tau` and `name` (default: the file's stem). `fork = "<Roster Player>"` starts from that Player's settings in `config/roster.toml`, and the file's own keys override them. The KB never comes from the TOML, only from `--kb`. Unknown keys are refused, so a misspelt `tua` can't pass unnoticed.
+
+  ```toml
+  # trials/J-tau02.toml: J-daily with a lower τ
+  fork = "J-daily"
+  tau = 0.2
+  ```
+- **`--games`:** `practice:N` plays N fresh random Practice Games, each on its own cookie. `practice-train:i..j` is refused until S8 records the Practice-train Set. **Practice-eval is always refused** (it is the held-out yardstick), except under `--audit-eval` below.
+- **`--kb`:**
+  - `none` (default): no Knowledge Base.
+  - `ro:<path>`: a read-only view of any KB file, such as a Warm-up Checkpoint or a Roster Player's `runs/kb/<player>.jsonl`. Nothing is written.
+  - `fork:<path>`: a copy in the run directory (`kb.jsonl`), which the trial reads and writes after each completed Game. The source file is never touched.
+  - `<path>@YYYY-MM-DD` takes the file as it stood after that day: later Daily lines are left out of the view or the copy.
+
+  Every trial reads only Daily lines from before today, like the Roster on today's Daily, so a trial can't show today's results before `--human-done`. Trial code never opens a Roster KB file writable.
+- **Forking a Roster agent** = `fork = "<player>"` in the TOML plus `--kb fork:runs/kb/<player>.jsonl` (or `ro:` to only read it). The manifest records `forked_from`.
+- **Output:** each run gets its own directory `runs/trials/<name>/<UTC timestamp>/`: `manifest.json` (the settings, `kb`, `games`, `budget`, commit, and for (J) `calibration_sha256`), `kb.jsonl` for a fork, and one directory per Game (`01/`, `02/`, …, each with `jar.json` and `trace.jsonl`). The manifest, every Trace's `game_start` and every ledger line carry `trial: true`, so analysis can leave them out.
+- `--budget N` lowers the Placement Budget (default 48), e.g. for a cheap check.
+- **Trial spend cap:** trials and audits share one cap, `trial_cap_usd` in `config/roster.toml` ($5; a config without it is refused), counted over the ledger's `trial` lines only. Roster spend doesn't count toward it, and trial spend doesn't count toward the Roster's `cap_usd`. When the cap would be passed, the run stops with a `spend cap` incident and exits non-zero.
+- **Stops:** a trial stops at the first Game that fails (site error, `RulesMismatch`, OpenRouter or Jev error, spend cap), prints that Game's directory and exits non-zero. Trials don't resume: start a new run. The failed Game wrote nothing to the KB.
+
+### Audits
+
+Two flags let a trial touch what is otherwise off limits, for bug reproduction or overfitting checks. Both need `--purpose "<why>"`. An audit run is tagged `audit: true` (manifest and Traces; analysis leaves it out by default) and adds a row to the **audit register** `runs/audits.md` (date, run directory, flag, settings and KB, purpose) before it plays. The report lists every audit.
+
+```bash
+uv run run-trial --player trials/J-tau02.toml --allow-daily --purpose "reproduce J-daily's RulesMismatch" --kb ro:runs/kb/J-daily.jsonl
+```
+
+- `--allow-daily` plays today's Daily (instead of `--games`) on the trial's own fresh cookie, **only after every Roster Player in `config/roster.toml` has finished it and `--human-done` has been set**; otherwise it is refused.
+- `--audit-eval` would let a trial play Practice-eval pairs, but **only once the Practice-eval Set is closed** (`runs/practice-eval/closed`, written once every Roster Practice-eval run has completed). Before that it is refused. Playing the pairs lands with the Practice-eval Set (S9).
+
+## Reading the ledger
+
+`runs/ledger.jsonl` has one line per OpenRouter call (LLM or Jev), from every command: `at`, `run`, `player`, tokens, `cost_usd`, `request_id`, and `trial: true` on trial and audit lines.
+
+```bash
+jq -s 'map(select(.trial | not) | .cost_usd) | add' runs/ledger.jsonl   # Roster spend (cap_usd)
+jq -s 'map(select(.trial) | .cost_usd) | add' runs/ledger.jsonl         # trial spend (trial_cap_usd)
+jq -s 'group_by(.run) | map({run: .[0].run, usd: (map(.cost_usd) | add)})' runs/ledger.jsonl   # by run
+```
 
 ## Smoke test
 
