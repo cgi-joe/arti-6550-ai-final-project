@@ -51,6 +51,11 @@ def manifest_fields(settings: Mapping[str, Any]) -> dict[str, Any]:
     return fields
 
 
+def waits_for_checkpoint(condition: str, own: Path, checkpoint: Path) -> bool:
+    """Whether a Practice-KB Player can't play yet: no Checkpoint, and for `practice-daily` no copy of its own."""
+    return condition in PRACTICE_KB and not checkpoint.exists() and not (condition == "practice-daily" and own.exists())
+
+
 def open_kb(condition: str, own: Path, *, before: date | None = None,
             checkpoint: Path | None = None) -> KnowledgeBase:
     """A Player's Knowledge Base. `own` is the Player's own file; `condition` is one of

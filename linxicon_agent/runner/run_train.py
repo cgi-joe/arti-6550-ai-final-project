@@ -40,27 +40,27 @@ from linxicon_agent.runner.run_daily import DEFAULT_CONFIG, DEFAULT_RUNS, Config
 from linxicon_agent.runner.spend import SpendGuard
 from linxicon_agent.trace.trace import TraceWriter, read_trace, write_manifest
 
-SET = "practice-train"
+TRAIN_SET = "practice-train"
 CHECKPOINTS = (5, 10, 20, 25, 50, 75, 100)
 BUDGET = 48
 
 
 def trainer_settings(config: Config, generator: str) -> dict[str, Any]:
     """The settings shared by the Roster Players that use this generator's Checkpoints."""
-    found = [{k: v for k, v in s.items() if k != "kb"} for s in config.players.values()
+    practice_settings = [{k: v for k, v in s.items() if k != "kb"} for s in config.players.values()
              if s.get("kb") in players.PRACTICE_KB and s["generator"] == generator]
-    if not found:
+    if not practice_settings:
         raise ValueError(f"no Roster Player with generator {generator!r} uses the Practice-train Checkpoints")
-    if any(s != found[0] for s in found):
-        raise ValueError(f"the Roster's Practice-KB ({generator}) Players differ in settings: {found}")
-    return found[0]
+    if any(s != practice_settings[0] for s in practice_settings):
+        raise ValueError(f"the Roster's Practice-KB ({generator}) Players differ in settings: {practice_settings}")
+    return practice_settings[0]
 
 
-def _freeze(kb: Path, to: Path) -> None:
-    """Copy `kb` to `to`, which appears whole or not at all."""
+def _freeze(source: Path, to: Path) -> None:
+    """Copy `source` to `to`, which appears whole or not at all."""
     to.parent.mkdir(parents=True, exist_ok=True)
     tmp = to.with_name(f".{to.name}.tmp")
-    shutil.copyfile(kb, tmp)
+    shutil.copyfile(source, tmp)
     tmp.rename(to)
 
 
@@ -83,7 +83,7 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
     try:
         if unknown := set(generators) - {"c", "J"}:
             raise ValueError(f"--generators: only c and J train, not {', '.join(sorted(unknown))}")
-        pairs = pair_sets.load(args.runs, SET)
+        pairs = pair_sets.load(args.runs, TRAIN_SET)
         if not 1 <= args.to <= len(pairs):
             raise ValueError(f"--to must be 1..{len(pairs)}, the Practice-train Set's size")
         settings = {g: trainer_settings(config, g) for g in generators}
@@ -94,13 +94,14 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
     guard = SpendGuard(args.runs / "ledger.jsonl", cap_usd=config.cap_usd, reserve_usd=config.reserve_usd)
 
     def train(generator: str) -> None:
-        name, train_dir = f"train-{generator}", args.runs / SET / generator
+        name, train_dir = f"train-{generator}", args.runs / TRAIN_SET / generator
         if not (train_dir / "manifest.json").exists():
-            write_manifest(train_dir, player=name, pair_set=SET, budget=BUDGET,
+            write_manifest(train_dir, player=name, pair_set=TRAIN_SET, budget=BUDGET,
                            **players.manifest_fields(settings[generator]))
         kb = KnowledgeBase.open(train_dir / "kb.jsonl", writable=True)
-        with players.agent(settings[generator], model=config.model, guard=guard, tags={"run": SET, "player": name},
-                           kb=kb, openrouter_transport=openrouter_transport, jev_transport=jev_transport) as agent:
+        tags = {"run": TRAIN_SET, "player": name}
+        with players.agent(settings[generator], model=config.model, guard=guard, tags=tags, kb=kb,
+                           openrouter_transport=openrouter_transport, jev_transport=jev_transport) as agent:
             for pair in pairs[:args.to]:
                 game_dir, game = train_dir / f"{pair.n:03d}", Game("practice", pair=(pair.tl, pair.br))
                 trace_path = game_dir / "trace.jsonl"
@@ -111,7 +112,7 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
                     with ExitStack() as stack:
                         stack.enter_context(pair_sets.hold(pair))
                         trace = stack.enter_context(TraceWriter(trace_path, player=name, game=game,
-                                                                pair_set=SET, pair_n=pair.n))
+                                                                pair_set=TRAIN_SET, pair_n=pair.n))
                         if environment:
                             env = environment((pair.tl, pair.br), BUDGET)
                         else:
@@ -119,9 +120,10 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
                             env = LinxiconEnvironment(client, budget=BUDGET)
                         play_game(env, game, agent, trace)
                 # Also after a finished Game, in case the last run stopped before its KB write or Checkpoint.
-                kb.record_game(read_trace(trace_path), game_id=f"{SET}/{generator}/{pair.n:03d}",
+                kb.record_game(read_trace(trace_path), game_id=f"{TRAIN_SET}/{generator}/{pair.n:03d}",
                                day=datetime.now(UTC).date())
-                if pair.n in CHECKPOINTS and not (path := players.checkpoint_path(args.runs, generator, pair.n)).exists():
+                path = players.checkpoint_path(args.runs, generator, pair.n)
+                if pair.n in CHECKPOINTS and not path.exists():
                     _freeze(kb.path, path)
                     print(f"{name}: Warm-up Checkpoint {pair.n}")
 

@@ -5,7 +5,8 @@ retry), so each pair keeps its own cookie. A set lives in
 `runs/pairs/<name>/`: `pairs.jsonl` (one line per pair: `n`, `tl`, `br`,
 `recorded_at`) and one directory per pair (`01/`, `02/`, ...) with its
 `jar.json`. Recording places nothing. A set is fixed once recorded, and sets
-are disjoint: a pair already in a recorded set (either way round) is redrawn.
+are disjoint: a pair already in a recorded set or played by a trial (the Pilot's
+fresh pairs, say), either way round, is redrawn.
 
 Every Player plays pair n on that pair's cookie, so two runs can't play the
 same pair at once: a Game holds the pair's lock while it plays (`hold`).
@@ -32,6 +33,7 @@ from linxicon_agent.adapter.client import LinxiconClient, LinxiconError
 from linxicon_agent.adapter.seroval import SerovalError
 from linxicon_agent.env.environment import Game, LinxiconEnvironment
 from linxicon_agent.runner.run_daily import DEFAULT_RUNS
+from linxicon_agent.trace.trace import read_trace
 
 MAX_DRAWS = 5  # fresh cookies tried per pair before giving up on a pair no set has
 
@@ -73,6 +75,8 @@ def record(runs: Path, name: str, count: int, *,
     taken = {frozenset((p.tl, p.br)) for other in sorted(root.parent.glob("*/pairs.jsonl"))
              if not other.parent.name.startswith(".")  # another recording in progress
              for p in load(runs, other.parent.name)}
+    taken |= {frozenset((e["tl"], e["br"])) for trace in sorted(runs.glob("trials/*/*/*/trace.jsonl"))
+              for e in read_trace(trace)[:1] if e["event"] == "game_start"}
     tmp = root.with_name(f".{name}.recording-{os.getpid()}")
     try:
         lines = []

@@ -68,3 +68,15 @@ def test_a_pair_already_in_another_set_is_redrawn_on_a_fresh_cookie(tmp_path):
 
     assert (pair.tl, pair.br) == ("qualify", "gentleman")  # twenty/writing is Practice-train's
     assert len(jars) == 2  # the redraw is a new cookie: the first one holds the other set's pair
+
+
+def test_a_pair_a_trial_has_played_is_redrawn(tmp_path):
+    trace = tmp_path / "trials" / "pilot-c-off" / "20261118T183657Z" / "01" / "trace.jsonl"
+    trace.parent.mkdir(parents=True)
+    trace.write_text(json.dumps({"event": "game_start", "game": {"type": "practice"},
+                                 "tl": "writing", "br": "twenty", "trial": True}) + "\n")
+    client, _ = recorded_site_clients(["twenty_writing/page_fresh.html", "practice_page_fresh.html"])
+
+    [pair] = pair_sets.record(tmp_path, "practice-train", 1, client=client)
+
+    assert (pair.tl, pair.br) == ("qualify", "gentleman")  # the Pilot played twenty/writing (either way round)

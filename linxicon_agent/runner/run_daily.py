@@ -123,8 +123,8 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
     def checkpoint(player: str) -> Path:
         return players.checkpoint_path(args.runs, config.players[player]["generator"])
 
-    waiting = [p for p, s in config.players.items() if s.get("kb") in players.PRACTICE_KB
-               and not checkpoint(p).exists() and not (s["kb"] == "practice-daily" and (kb_dir / f"{p}.jsonl").exists())]
+    waiting = [p for p, s in config.players.items()
+               if players.waits_for_checkpoint(s.get("kb", "none"), kb_dir / f"{p}.jsonl", checkpoint(p))]
     playing = [p for p in config.players if p not in waiting]
 
     def play(player: str) -> None:

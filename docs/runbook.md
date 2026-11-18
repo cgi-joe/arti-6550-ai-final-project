@@ -113,7 +113,7 @@ uv run run-trial --player trials/pilot-a.toml --games set:pilot-repeat --repeat 
 
 - The set lives in `runs/pairs/<name>/`: `pairs.jsonl` (`n`, `tl`, `br`, `recorded_at`) and one directory per pair (`01/`, …) with its `jar.json`. Never delete a pair's jar: the pair is gone with it.
 - A set is fixed once recorded: recording the same name again is refused. A recording that fails leaves no set.
-- Sets are disjoint: a drawn pair that is already in a recorded set (either way round), or earlier in the same set, is redrawn on a fresh cookie, up to 5 times per pair.
+- Sets are disjoint: a drawn pair that is already in a recorded set, earlier in the same set, or in any trial's Trace under `runs/trials/` (the Pilot's fresh pairs), either way round, is redrawn on a fresh cookie, up to 5 times per pair.
 - Each replay retries the cookie's latest round, and the run stops if that round is not the recorded pair. A Game's Trace tags `pair_set`, `pair_n` and `rep` on `game_start`.
 - Two runs can't play the same pair at once. A Game holds its pair's lock, and another run waits for it (it prints `waiting for pair NN`), so two Players started on one set together take turns, Game by Game.
 - A set's name is lowercase letters, digits and dashes. `set:practice-eval` is refused like any Practice-eval play, and `set:practice-train` points to `practice-train:i..j`.
