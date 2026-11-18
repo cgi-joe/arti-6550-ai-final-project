@@ -191,6 +191,23 @@ def test_empty_batches_keep_regenerating_until_a_candidate_survives(tmp_path):
     assert len(model.requests) == 5
 
 
+def test_each_retry_names_every_candidate_filtered_earlier_in_the_turn(tmp_path):
+    # Seen in the Pilot: (a) alternated between two Refused words because each retry named only the last one.
+    model = RecordedModel({"candidates": [candidate("twenty")]}, "not json",
+                          {"candidates": [candidate("writing")]},
+                          {"candidates": [candidate("note", "twenty", "writing")]})
+    env = FakeEnvironment("twenty", "writing", {("note", "twenty"): 0.8, ("note", "writing"): 0.7})
+    path = tmp_path / "trace.jsonl"
+    with model.client() as client, TraceWriter(path, player="a", game=Game("practice")) as trace:
+        play_game(env, Game("practice"), Agent(client, generator="a"), trace)
+    feedback = [r["messages"][-1]["content"] for r in model.requests[1:]]
+    assert all("dont_repeat" in f for f in feedback)
+    assert "twenty" in feedback[1] and "unusable" in feedback[1]
+    rejected = json.loads(feedback[2][feedback[2].index("["):])
+    assert rejected == [{"word": "twenty", "filter_reason": "on_board"},
+                        {"word": "writing", "filter_reason": "on_board"}]
+
+
 def test_five_empty_batches_leave_an_incident_without_spending_a_placement(tmp_path):
     model = RecordedModel(*[{"candidates": [candidate("twenty")]}] * 5)
     env = FakeEnvironment("twenty", "writing", {})

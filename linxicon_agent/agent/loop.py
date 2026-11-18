@@ -27,6 +27,15 @@ class CandidateExhausted(RuntimeError):
     """A turn needs an incident/resume; no legal Candidate was generated."""
 
 
+def _retry(state: dict[str, Any], generator: str, problem: str, listed: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """The regeneration prompt. `listed` is every Candidate filtered so far this turn,
+    not just the last batch's, so the model can't cycle back to one it already tried."""
+    note = problem + " Propose different words, none of them in dont_repeat."
+    if listed:
+        note += " Candidates filtered or scored this turn: " + json.dumps(listed)
+    return messages(state, generator) + [{"role": "user", "content": note}]
+
+
 def _parse(content: str, generator: str) -> dict[str, Any]:
     output = json.loads(content)
     keys = {"candidates", "pick"} if generator == "b" else {"candidates"}
@@ -163,6 +172,7 @@ class Agent:
         usage_complete = True
         batch = 0
         first_scored = None  # (c)/(J): the batch whose survivors were scored first
+        rejected: list[dict[str, Any]] = []  # filtered Candidates, one per word, across this turn's batches
         try:
             for batch in range(MAX_BATCHES):
                 try:
@@ -184,10 +194,7 @@ class Agent:
                     attempt["error"] = str(exc)
                     if first_scored is not None:
                         break
-                    prompt = messages(state, self.generator) + [{
-                        "role": "user", "content": "Your output was unusable: " + str(exc)
-                        + ". Return the requested JSON with different Candidates.",
-                    }]
+                    prompt = _retry(state, self.generator, f"Your output was unusable: {exc}.", rejected)
                     continue
                 seen: set[str] = set()
                 refused = {p.word for p in obs.placements if p.outcome == "refused"}
@@ -209,6 +216,9 @@ class Agent:
                     current.append({**raw, "raw_word": raw["word"], "word": word,
                                     "filter_reason": reason, "batch": batch})
                 candidates.extend(current)
+                rejected += [{"word": c["word"], "filter_reason": c["filter_reason"]} for c in current
+                             if c["filter_reason"] not in (None, "duplicate")
+                             and all(r["word"] != c["word"] for r in rejected)]
                 survivors = [c["word"] for c in current if c["filter_reason"] is None]
                 if self.generator in ("c", "J"):
                     if survivors:
@@ -222,13 +232,11 @@ class Agent:
                     # Below τ regenerates once; batches with no survivor don't count toward that.
                     if first_scored is not None and batch > first_scored:
                         break
-                    prompt = messages(state, self.generator) + [{
-                        "role": "user", "content": ("No Candidate reached the value threshold. " if survivors
-                                                    else "No Candidate survived. ")
-                        + "Propose different words. " + json.dumps([
-                            {"word": c["word"], "V": c["V"]} if c["filter_reason"] is None
-                            else {"word": c["word"], "filter_reason": c["filter_reason"]} for c in current]),
-                    }]
+                    prompt = _retry(state, self.generator,
+                                    "No Candidate reached the value threshold." if survivors
+                                    else "No Candidate survived.",
+                                    [{"word": c["word"], "V": c["V"]} for c in current
+                                     if c["filter_reason"] is None] + rejected)
                     continue
                 if survivors:
                     pick = output.get("pick", "").strip().lower()
@@ -237,10 +245,7 @@ class Agent:
                     selection_reason = ("single" if self.generator == "a" else
                                         "pick" if pick in survivors else "pick_filtered")
                     return selected
-                prompt = messages(state, self.generator) + [{
-                    "role": "user", "content": "No Candidate survived. Propose different words. "
-                    + json.dumps(current),
-                }]
+                prompt = _retry(state, self.generator, "No Candidate survived.", rejected)
             # (c) and (J) never quit early: an unusable or weak regeneration still leaves the scored batch.
             scored = [c for c in candidates if "V" in c]
             if scored:

@@ -75,7 +75,10 @@ Candidate and records `requested_pick` and `selection_reason="pick_filtered"`.
 This fills an unspecified case without an extra model call.
 
 An empty batch triggers a regeneration, repeated until a Candidate survives,
-up to 5 batches per turn. Each prompt names the failed Candidates; sampling is
+up to 5 batches per turn. Each retry prompt names every Candidate filtered so
+far in the turn, not just the last batch's, and repeats that nothing in
+`dont_repeat` may be proposed (the Pilot saw (a) alternate between two Refused
+words when only the last batch was named). Sampling is
 the model's default for every call, because no OpenRouter endpoint for Haiku 5.5
 accepts `temperature`. Invalid JSON, a schema mismatch, or a truncated completion
 counts as an empty batch. An API failure stops the turn immediately.
