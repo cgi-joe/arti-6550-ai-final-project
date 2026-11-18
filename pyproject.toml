@@ -16,6 +16,7 @@ relay = "linxicon_agent.runner.relay:main"
 run-daily = "linxicon_agent.runner.run_daily:main"
 run-trial = "linxicon_agent.runner.run_trial:main"
 fit-calibration = "linxicon_agent.jev.fit:main"
+browse-games = "linxicon_agent.harness.server:main"
 
 [dependency-groups]
 dev = [
