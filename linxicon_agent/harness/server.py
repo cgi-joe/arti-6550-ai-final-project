@@ -58,13 +58,37 @@ class TraceStore:
             trace_id = path.relative_to(self.runs).as_posix()
             try:
                 events = self.read(trace_id)
-                games.append(summary(trace_id, events))
+                games.append(summary(trace_id, events, self.player_type(trace_id, events)))
             except PermissionError:
                 hidden += 1
             except (OSError, ValueError, KeyError, TypeError):
                 unreadable += 1
         games.sort(key=lambda g: (g["started_at"], g["id"]), reverse=True)
         return {"games": games, "hidden": hidden, "unreadable": unreadable}
+
+    def player_type(self, trace_id: str, events: list[dict[str, Any]]) -> str:
+        start = next(e for e in events if e["event"] == "game_start")
+        for event in events:
+            if event.get("generator") in ("a", "b", "c", "J"):
+                return event["generator"]
+        # A new or interrupted agent may have no turn yet. Daily and relay
+        # manifests sit beside the Trace; trial manifests sit one level above.
+        directory = (self.runs / trace_id).resolve().parent
+        for parent in (directory, directory.parent):
+            path = (parent / "manifest.json").resolve()
+            if not path.is_relative_to(self.runs):
+                continue
+            try:
+                manifest = json.loads(path.read_text())
+            except (OSError, ValueError):
+                continue
+            if not isinstance(manifest, dict) or manifest.get("player") != start["player"]:
+                continue
+            if manifest.get("generator") in ("a", "b", "c", "J"):
+                return manifest["generator"]
+            if manifest.get("relay") is True:
+                return "human"
+        return "human" if start["player"] == "human" else "unknown"
 
     def replay(self, trace_id: str) -> dict[str, Any]:
         events = self.read(trace_id)
@@ -95,16 +119,16 @@ class TraceStore:
         if end:
             frames[-1]["status"] = end["status"]
             frames[-1]["chain"] = end.get("chain")
-        return {"game": summary(trace_id, events), "frames": frames,
+        return {"game": summary(trace_id, events, self.player_type(trace_id, events)), "frames": frames,
                 "pending_turns": turns, "incidents": incidents}
 
 
-def summary(trace_id: str, events: list[dict[str, Any]]) -> dict[str, Any]:
+def summary(trace_id: str, events: list[dict[str, Any]], player_type: str) -> dict[str, Any]:
     start = next(e for e in events if e["event"] == "game_start")
     placed = [e for e in events if e["event"] == "placement"]
     end = next((e for e in reversed(events) if e["event"] == "game_end"), None)
     return {
-        "id": trace_id, "player": start["player"], "type": start["game"]["type"],
+        "id": trace_id, "player": start["player"], "player_type": player_type, "type": start["game"]["type"],
         "tl": start["tl"], "br": start["br"], "started_at": start["at"],
         "trial": start.get("trial", False), "audit": start.get("audit", False),
         "dry_run": trace_id.startswith("dry-run/"), "budget": start["budget"],

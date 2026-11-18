@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 const text = (id, value) => { $(id).textContent = value; };
 const number = (value) => typeof value === "number" ? value.toFixed(3) : "—";
 const statusName = (status) => ({won: "Won", "budget-lost": "Budget used", "game-cap-lost": "Board full", in_progress: "Unfinished"}[status] || status);
+const playerTypeName = (type) => ({human:"Human",a:"(a) Single Candidate",b:"(b) Choose from Candidates",c:"(c) Self-scored",J:"(J) Jev-scored"}[type] || "Unknown type");
 let games = [], replay = null, index = 0, timer = null, request = 0;
 
 function element(tag, value, className) {
@@ -64,10 +65,12 @@ function renderLibrary() {
   const query = $("search").value.trim().toLowerCase();
   const type = $("type").value;
   const status = $("status").value;
+  const playerType = $("player-type").value;
   const visible = games.filter((game) => {
     const gameType = game.dry_run ? "dry-run" : game.type;
     return (!query || `${game.tl} ${game.br} ${game.player} ${game.id}`.toLowerCase().includes(query)) &&
-      (!type || type === gameType) && (!status || (status === "lost" ? game.status.endsWith("-lost") : status === game.status));
+      (!type || type === gameType) && (!playerType || playerType === game.player_type) &&
+      (!status || (status === "lost" ? game.status.endsWith("-lost") : status === game.status));
   });
   text("library-status", `${visible.length} of ${games.length} recordings`);
   $("games").replaceChildren();
@@ -79,6 +82,7 @@ function renderLibrary() {
     meta.append(element("span", game.player), element("span", `${game.placements} · ${statusName(game.status)}`));
     const date = new Date(game.started_at).toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"});
     button.append(meta, element("div", `${game.dry_run ? "Dry run" : game.type === "daily" ? "Daily" : "Practice"} · ${date}${game.trial ? " · Trial" : ""}${game.audit ? " · Audit" : ""}`, "card-meta"));
+    button.append(element("div", playerTypeName(game.player_type), "card-meta"));
     button.addEventListener("click", () => loadGame(game.id));
     $("games").append(button);
   }
@@ -379,7 +383,7 @@ async function exportBoard(format) {
 }
 
 $("refresh").addEventListener("click", refresh);
-for (const id of ["search","type","status"]) $(id).addEventListener("input", renderLibrary);
+for (const id of ["search","type","status","player-type"]) $(id).addEventListener("input", renderLibrary);
 $("step").addEventListener("input", (event) => { stop(); setStep(Number(event.target.value)); });
 for (const [id, value] of [["first",()=>0],["previous",()=>index-1],["next",()=>index+1],["last",()=>replay.frames.length-1]]) {
   $(id).addEventListener("click", () => { stop(); setStep(value()); });

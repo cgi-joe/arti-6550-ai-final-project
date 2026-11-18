@@ -19,6 +19,15 @@
       <label for="search" class="sr-only">Search games</label>
       <input id="search" type="search" placeholder="Search words or Players…">
       <div class="filters">
+        <div class="player-filter"><label for="player-type">Player type</label><select id="player-type">
+          <option value="">All Player types</option>
+          <option value="human">Human</option>
+          <option value="a">(a) Single Candidate</option>
+          <option value="b">(b) Choose from Candidates</option>
+          <option value="c">(c) Self-scored</option>
+          <option value="J">(J) Jev-scored</option>
+          <option value="unknown">Unknown type</option>
+        </select></div>
         <label>Game<select id="type"><option value="">All games</option><option value="daily">Daily</option><option value="practice">Practice</option><option value="dry-run">Dry runs</option></select></label>
         <label>Result<select id="status"><option value="">All results</option><option value="won">Won</option><option value="lost">Lost</option><option value="in_progress">Unfinished</option></select></label>
       </div>

@@ -19,7 +19,8 @@ def record(path, *, player="human", game_type="practice", trial=False):
     with TraceWriter(path, player=player, game=game, trial=trial) as trace:
         trace.game_start(env.start(game))
         trace.placement(env.place("x"))
-        trace.turn(n=2, anchor={"start": "hot", "target": "cold", "score": None},
+        trace.turn(n=2, generator="c" if trial else None,
+                   anchor={"start": "hot", "target": "cold", "score": None},
                    candidates=[{"word": "warm", "intended_links": ["hot", "cold"],
                                 "P_S": .7, "P_T": .5, "V": .6, "batch": 0}],
                    selected="warm", selection_reason="best_value")
@@ -163,6 +164,15 @@ def test_browser_replay_filters_exports_and_mobile_layout(tmp_path, running_serv
                 assert b"warm" in data and b"<svg" in data
         page.get_by_role("searchbox").fill("no-such-word")
         assert page.locator(".game-card").count() == 0
+        page.get_by_role("searchbox").fill("")
+        page.get_by_label("Player type", exact=True).select_option("c")
+        assert page.locator(".game-card").count() == 1
+        assert "test-agent" in page.locator(".game-card").inner_text()
+        page.get_by_role("searchbox").fill("human")
+        assert page.locator(".game-card").count() == 0
+        page.get_by_label("Player type", exact=True).select_option("human")
+        assert page.locator(".game-card").count() == 1
+        page.get_by_label("Player type", exact=True).select_option("")
         page.get_by_role("searchbox").fill("human")
         assert page.locator(".game-card").count() == 1
         page.locator("#status").select_option("lost")

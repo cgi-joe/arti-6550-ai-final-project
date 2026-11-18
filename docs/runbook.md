@@ -59,7 +59,9 @@ uv run browse-games
 Open **http://127.0.0.1:8765**. Use `--port 8766` to choose another port or
 `--runs /path/to/runs` to read another run directory. Stop the server with Ctrl-C.
 
-- Search by Player or either word, or filter by game type and result. Trial Agents,
+- Search by Player or either word, or filter by Player type, game type, and result.
+  Player types are Human and agent generators (a), (b), (c), and (J), as recorded
+  in the Trace or run manifest. Missing metadata appears as **Unknown type**. Trial Agents,
   audits, and dry runs are labeled in the library.
 - Select a Game to see its latest recorded Board. Use the slider, Placement
   buttons, or **Play** to replay it from the start. The Board shows Sides, floating
