@@ -66,8 +66,8 @@ def _player(path: Path, config: Config) -> tuple[str, dict[str, Any]]:
     if (source := settings.pop("fork", None)) is not None:
         if source not in config.players:
             raise ValueError(f"fork: no Roster Player {source!r} in the Roster config")
-        roster = {k: v for k, v in config.players[source].items() if k != "kb"}
-        settings = {**roster, **settings}
+        source_settings = {k: v for k, v in config.players[source].items() if k != "kb"}
+        settings = {**source_settings, **settings}
     players.check(settings)
     return name, settings | ({"forked_from": source} if source else {})
 
@@ -88,12 +88,12 @@ def _new_run_dir(root: Path, now: datetime) -> Path:
                 if not (path := root / (stamp if n == 1 else f"{stamp}-{n}")).exists())
 
 
-def _register(path: Path, *, day: date, run_dir: str, flag: str, config: str, purpose: str) -> None:
+def _register(path: Path, *, day: date, run_dir: str, flag: str, settings: str, purpose: str) -> None:
     """Append one audit run to the audit register."""
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(REGISTER_HEAD)
-    cells = [day.isoformat(), run_dir, flag, config, purpose]
+    cells = [day.isoformat(), run_dir, flag, settings, purpose]
     with path.open("a") as f:
         f.write("| " + " | ".join(c.replace("|", "\\|") for c in cells) + " |\n")
 
@@ -122,6 +122,8 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
     if bool(args.games) == args.allow_daily:
         parser.error("give either --games or --allow-daily")
     config = Config.load(args.config)
+    if config.trial_cap_usd is None:
+        parser.error(f"{args.config} has no [spend] trial_cap_usd, the trials' own spend cap")
     now = datetime.now(UTC)
     try:
         if args.audit_eval:
@@ -143,13 +145,14 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
                                  + ", ".join(unfinished))
             games, day, flag = [Game("daily")], date.fromisoformat(pair.date), f"--allow-daily (Daily #{pair.game_id})"
         else:
-            games, day = _games(args.games), now.date()
+            games, day, flag = _games(args.games), now.date(), None
         name, settings = _player(args.player, config)
         if args.kb.partition(":")[0] not in ("none", "ro", "fork"):
             raise ValueError(f"--kb must be none, ro:<path> or fork:<path>, not {args.kb!r}")
         run_dir = _new_run_dir(args.runs / "trials" / name, now)
         run = f"trial-{name}-{run_dir.name}"
-        kb = players.open_kb(args.kb, run_dir / "kb.jsonl", before=day if args.allow_daily else None)
+        # Like the Roster's: today's Daily lines stay hidden, so a trial can't see results before --human-done.
+        kb = players.open_kb(args.kb, run_dir / "kb.jsonl", before=day)
     except ValueError as e:
         parser.error(str(e))
 
@@ -158,7 +161,7 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
                    budget=args.budget, purpose=args.purpose, **players.manifest_fields(settings))
     if audit:
         _register(args.runs / "audits.md", day=now.date(), run_dir=str(run_dir.relative_to(args.runs)), flag=flag,
-                  config=", ".join(f"{k}={v}" for k, v in settings.items()) + f", kb={args.kb}", purpose=args.purpose)
+                  settings=", ".join(f"{k}={v}" for k, v in settings.items()) + f", kb={args.kb}", purpose=args.purpose)
     guard = SpendGuard(args.runs / "ledger.jsonl", cap_usd=config.trial_cap_usd, reserve_usd=config.reserve_usd,
                        trial=True)
     with players.agent(settings, model=config.model, guard=guard, tags={"run": run, "player": name}, kb=kb,

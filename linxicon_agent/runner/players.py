@@ -58,16 +58,16 @@ def open_kb(condition: str, own: Path, *, before: date | None = None) -> Knowled
     if condition == "daily-learned":
         return KnowledgeBase.open(own, before=before, writable=True)
     if kind in ("ro", "fork") and source:
-        after = None  # the first day whose Daily lines are left out
+        as_of_before = None  # `@day`: Daily lines from the next day on are left out
         if m := re.fullmatch(r"(.+)@(\d{4}-\d{2}-\d{2})", source):
-            source, after = m[1], date.fromisoformat(m[2]) + timedelta(days=1)
+            source, as_of_before = m[1], date.fromisoformat(m[2]) + timedelta(days=1)
         if not Path(source).is_file():
             raise ValueError(f"no Knowledge Base at {source}")
         if kind == "ro":
-            return KnowledgeBase.open(Path(source), before=min(filter(None, (before, after)), default=None))
+            return KnowledgeBase.open(Path(source), before=min(filter(None, (before, as_of_before)), default=None))
         if own.exists():
             return KnowledgeBase.open(own, before=before, writable=True)
-        return KnowledgeBase.fork(Path(source), own, before=before, copy_before=after)
+        return KnowledgeBase.fork(Path(source), own, before=before, copy_before=as_of_before)
     raise ValueError(f"unknown Knowledge Base condition {condition!r}")
 
 

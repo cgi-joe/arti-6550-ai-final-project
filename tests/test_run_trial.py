@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from datetime import UTC, datetime
 
 import httpx
 import pytest
@@ -270,3 +271,19 @@ def test_trials_have_their_own_spend_cap_counting_only_trial_spend(lab):
 
 def test_practice_train_pairs_wait_for_the_recorded_set(lab, capsys):
     assert "Practice-train Set is not recorded yet" in refused(lab, capsys, "--games", "practice-train:1..5")
+
+
+def test_a_practice_trial_never_sees_todays_daily_lines(lab):
+    today = datetime.now(UTC).date().isoformat()
+    roster = roster_kb(lab, DAY_1 + [("game", {}, "daily-1010", today),
+                                     ("pair", {"a": "pen", "b": "twenty", "score": 0.5, "linked": True}, "daily-1010",
+                                      today)])
+    model = ScriptedModel(["note", "write"])
+    assert run(lab, "--player", str(lab / "b-trial.toml"), "--games", "practice:1", "--kb", f"ro:{roster}",
+               model=model) == 0
+    assert model.states[0]["knowledge_base"]["known_partners"] == {"twenty": ["note"]}  # results may still be hidden
+
+
+def test_a_roster_config_without_a_trial_cap_is_refused(lab, capsys):
+    (lab / "roster.toml").write_text(ROSTER.format(trial_cap=5.0).replace("trial_cap_usd = 5.0\n", ""))
+    assert "trial_cap_usd" in refused(lab, capsys, "--games", "practice:1")

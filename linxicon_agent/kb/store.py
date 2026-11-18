@@ -25,6 +25,11 @@ RECENT = 8  # most recently Linked Side words queried for partners
 HUBS = 10
 
 
+def _visible(line: dict[str, Any], before: date | None) -> bool:
+    """The date filter: Daily lines dated `before` or later are hidden."""
+    return before is None or line["type"] != "daily" or date.fromisoformat(line["day"]) < before
+
+
 @dataclass(frozen=True)
 class KbHints:
     """The prompt's KB block (spec §5): known bridges, known partners per queried word, hub words."""
@@ -59,7 +64,7 @@ class KnowledgeBase:
             self._add(line)
 
     def _visible(self, line: dict[str, Any]) -> bool:
-        return self.before is None or line["type"] != "daily" or date.fromisoformat(line["day"]) < self.before
+        return _visible(line, self.before)
 
     @classmethod
     def open(cls, path: Path, *, before: date | None = None, writable: bool = False) -> KnowledgeBase:
@@ -81,9 +86,8 @@ class KnowledgeBase:
         if copy_before is None:
             shutil.copyfile(checkpoint, path)
         else:
-            view = cls(None, [], writable=False, before=copy_before)
             path.write_text("".join(x + "\n" for x in checkpoint.read_text().splitlines()
-                                    if x and view._visible(json.loads(x))))
+                                    if x and _visible(json.loads(x), copy_before)))
         return cls.open(path, before=before, writable=True)
 
     def has_game(self, game_id: str) -> bool:

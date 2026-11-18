@@ -95,11 +95,11 @@ uv run run-trial --player trials/J-tau02.toml --games practice:5 --kb fork:runs/
   - `fork:<path>`: a copy in the run directory (`kb.jsonl`), which the trial reads and writes after each completed Game. The source file is never touched.
   - `<path>@YYYY-MM-DD` takes the file as it stood after that day: later Daily lines are left out of the view or the copy.
 
-  Trial code never opens a Roster KB file writable.
+  Every trial reads only Daily lines from before today, like the Roster on today's Daily, so a trial can't show today's results before `--human-done`. Trial code never opens a Roster KB file writable.
 - **Forking a Roster agent** = `fork = "<player>"` in the TOML plus `--kb fork:runs/kb/<player>.jsonl` (or `ro:` to only read it). The manifest records `forked_from`.
 - **Output:** each run gets its own directory `runs/trials/<name>/<UTC timestamp>/`: `manifest.json` (the settings, `kb`, `games`, `budget`, commit, and for (J) `calibration_sha256`), `kb.jsonl` for a fork, and one directory per Game (`01/`, `02/`, …, each with `jar.json` and `trace.jsonl`). The manifest, every Trace's `game_start` and every ledger line carry `trial: true`, so analysis can leave them out.
 - `--budget N` lowers the Placement Budget (default 48), e.g. for a cheap check.
-- **Trial spend cap:** trials and audits share one cap, `trial_cap_usd` in `config/roster.toml` ($5), counted over the ledger's `trial` lines only. Roster spend doesn't count toward it, and trial spend doesn't count toward the Roster's `cap_usd`. When the cap would be passed, the run stops with a `spend cap` incident and exits non-zero.
+- **Trial spend cap:** trials and audits share one cap, `trial_cap_usd` in `config/roster.toml` ($5; a config without it is refused), counted over the ledger's `trial` lines only. Roster spend doesn't count toward it, and trial spend doesn't count toward the Roster's `cap_usd`. When the cap would be passed, the run stops with a `spend cap` incident and exits non-zero.
 - **Stops:** a trial stops at the first Game that fails (site error, `RulesMismatch`, OpenRouter or Jev error, spend cap), prints that Game's directory and exits non-zero. Trials don't resume: start a new run. The failed Game wrote nothing to the KB.
 
 ### Audits
@@ -110,7 +110,7 @@ Two flags let a trial touch what is otherwise off limits, for bug reproduction o
 uv run run-trial --player trials/J-tau02.toml --allow-daily --purpose "reproduce J-daily's RulesMismatch" --kb ro:runs/kb/J-daily.jsonl
 ```
 
-- `--allow-daily` plays today's Daily (instead of `--games`) on the trial's own fresh cookie, **only after every Roster Player in `config/roster.toml` has finished it and `--human-done` has been set**; otherwise it is refused. A KB opened for it reads only Daily lines from before today, like the Roster's.
+- `--allow-daily` plays today's Daily (instead of `--games`) on the trial's own fresh cookie, **only after every Roster Player in `config/roster.toml` has finished it and `--human-done` has been set**; otherwise it is refused.
 - `--audit-eval` would let a trial play Practice-eval pairs, but **only once the Practice-eval Set is closed** (`runs/practice-eval/closed`, written once every Roster Practice-eval run has completed). Before that it is refused. Playing the pairs lands with the Practice-eval Set (S9).
 
 ## Reading the ledger
