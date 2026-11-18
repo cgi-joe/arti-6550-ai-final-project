@@ -97,7 +97,7 @@ uv run run-trial --player trials/J-tau02.toml --games practice:5 --kb fork:runs/
 
   Every trial reads only Daily lines from before today, like the Roster on today's Daily, so a trial can't show today's results before `--human-done`. Trial code never opens a Roster KB file writable.
 - **Forking a Roster agent** = `fork = "<player>"` in the TOML plus `--kb fork:runs/kb/<player>.jsonl` (or `ro:` to only read it). The manifest records `forked_from`.
-- **Output:** each run gets its own directory `runs/trials/<name>/<UTC timestamp>/`: `manifest.json` (the settings, `kb`, `games`, `budget`, commit, and for (J) `calibration_sha256`), `kb.jsonl` for a fork, and one directory per Game (`01/`, `02/`, …, each with `jar.json` and `trace.jsonl`). The manifest, every Trace's `game_start` and every ledger line carry `trial: true`, so analysis can leave them out.
+- **Output:** each run gets its own directory `runs/trials/<name>/<UTC timestamp>/`: `manifest.json` (the settings, `kb`, `games`, `budget`, commit, and for (J) `calibration_sha256`), `kb.jsonl` for a fork, and one directory per Game (`01/`, `02/`, …, each with `trace.jsonl`, and `jar.json` unless the Game plays on a pair set's cookie). The manifest, every Trace's `game_start` and every ledger line carry `trial: true`, so analysis can leave them out.
 - `--budget N` lowers the Placement Budget (default 48), e.g. for a cheap check.
 - **Trial spend cap:** trials and audits share one cap, `trial_cap_usd` in `config/roster.toml` ($5; a config without it is refused), counted over the ledger's `trial` lines only. Roster spend doesn't count toward it, and trial spend doesn't count toward the Roster's `cap_usd`. When the cap would be passed, the run stops with a `spend cap` incident and exits non-zero.
 - **Stops:** a trial stops at the first Game that fails (site error, `RulesMismatch`, OpenRouter or Jev error, spend cap), prints that Game's directory and exits non-zero. Trials don't resume: start a new run. The failed Game wrote nothing to the KB.
@@ -115,7 +115,7 @@ uv run run-trial --player trials/pilot-a.toml --games set:pilot-repeat --repeat 
 - A set is fixed once recorded: recording the same name again is refused. A recording that fails leaves no set.
 - Each replay retries the cookie's latest round, and the run stops if that round is not the recorded pair. A Game's Trace tags `pair_set`, `pair_n` and `rep` on `game_start`.
 - Two runs can't play the same pair at once. A Game holds its pair's lock, and another run waits for it (it prints `waiting for pair NN`), so two Players started on one set together take turns, Game by Game.
-- `set:practice-eval` is refused like any Practice-eval play, and `set:practice-train` points to `practice-train:i..j`.
+- A set's name is lowercase letters, digits and dashes. `set:practice-eval` is refused like any Practice-eval play, and `set:practice-train` points to `practice-train:i..j`.
 
 ### Audits
 

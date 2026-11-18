@@ -16,6 +16,7 @@ import argparse
 import fcntl
 import json
 import os
+import re
 import shutil
 import sys
 from collections.abc import Callable, Iterator
@@ -24,7 +25,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from linxicon_agent.adapter.client import LinxiconClient
+import httpx
+
+from linxicon_agent.adapter.client import LinxiconClient, LinxiconError
+from linxicon_agent.adapter.seroval import SerovalError
 from linxicon_agent.env.environment import Game, LinxiconEnvironment
 from linxicon_agent.runner.run_daily import DEFAULT_RUNS
 
@@ -42,6 +46,9 @@ class SetPair:
 
 
 def _root(runs: Path, name: str) -> Path:
+    # One spelling per set, so a name check (e.g. run-trial's Practice-eval refusal) can't be dodged with a path.
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name):
+        raise ValueError(f"a pair set's name is lowercase letters, digits and dashes, not {name!r}")
     return runs / "pairs" / name
 
 
@@ -100,6 +107,9 @@ def main(argv: list[str] | None = None) -> int:
         pairs = record(args.runs, args.name, args.n)
     except ValueError as e:
         parser.error(str(e))
+    except (LinxiconError, SerovalError, httpx.HTTPError) as e:
+        print(f"record-pairs: {e}", file=sys.stderr)
+        return 1
     for p in pairs:
         print(f"{p.n:02d}  {p.tl} / {p.br}")
     print(f"recorded {len(pairs)} pairs in {_root(args.runs, args.name)}")

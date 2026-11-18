@@ -156,7 +156,9 @@ def test_linxicon_plays_a_pairs_fresh_round_without_retrying():
     assert [r.method for r in site.requests] == ["GET"]
 
 
-def test_linxicon_refuses_a_pair_the_cookie_does_not_hold():
-    site = RecordedSite(["practice_page_fresh.html"], {})  # qualify/gentleman
-    with pytest.raises(LinxiconError, match="qualify/gentleman"):
-        LinxiconEnvironment(site.client()).start(Game("practice", pair=("twenty", "writing")))
+@pytest.mark.parametrize("page", ["practice_page_fresh.html", "practice_page_won.html"])
+def test_linxicon_refuses_a_pair_the_cookie_does_not_hold_without_starting_a_round(page):
+    site = RecordedSite([page], {})  # qualify/gentleman fresh, twenty/writing won
+    with pytest.raises(LinxiconError, match="not cut/paste"):
+        LinxiconEnvironment(site.client()).start(Game("practice", pair=("cut", "paste")))
+    assert [r.method for r in site.requests] == ["GET"]

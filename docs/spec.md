@@ -59,10 +59,10 @@ Private per agent. Stores Pair Scores (all observed, with per-game `linked` flag
 — [How is the spec sliced into build tickets, and what ships first?](https://github.com/cgi-joe/linxicon_agent/issues/12)
 
 - **Roster freeze**: all 10 Roster agents' configs and commit are frozen at the **first agent Daily run** (one freeze, recorded in the manifest), including the 4 Practice-KB agents that play their first Daily later (Checkpoint 25 is data, not config). A frozen Roster agent is never changed. A promising variant may only **join** the Roster as a new Player from that day on, flagged with its fewer days. Before the freeze, trials are how λ, τ and prompts get tuned.
-- **Trial Agents**: any agent configuration outside the Roster, defined in TOML, often forked from a Roster agent. Run with `run-trial --player <toml> --games practice:N | practice-train:i..j --kb none | ro:<snapshot> | fork:<snapshot>`.
+- **Trial Agents**: any agent configuration outside the Roster, defined in TOML, often forked from a Roster agent. Run with `run-trial --player <toml> --games practice:N | practice-train:i..j | set:<name> [--repeat K] --kb none | ro:<snapshot> | fork:<snapshot>`.
   - Output under `runs/trials/<name>/`; Traces and manifest carry `trial: true`; analysis excludes them by default.
   - KB: none, read-only view of any snapshot (Warm-up Checkpoint or a Roster KB as of day d), or a fork (a copy the trial reads and writes in its own file). Roster KB files are opened read-only by trial code; a trial can never write one.
-  - Games: fresh random Practice pairs or Practice-train pairs. **Practice-eval is refused** (it is the held-out yardstick, and its pairs replay on the Roster's shared cookie).
+  - Games: fresh random Practice pairs, Practice-train pairs, or a recorded Pair Set's pairs (`record-pairs`), each pair replayed on its own cookie, `--repeat K` times (the Pilot's repeat check). **Practice-eval is refused** (it is the held-out yardstick, and its pairs replay on the Roster's shared cookie).
 - **Audit flags** (bug reproduction, overfitting checks):
   - `--audit-eval` lets a trial play Practice-eval pairs **only after the Practice-eval Set is closed** (a marker written once every Roster Practice-eval run has completed); refuses before that.
   - `--allow-daily` lets a trial play today's Daily **only after the Roster has finished the day and `--human-done` is set**.

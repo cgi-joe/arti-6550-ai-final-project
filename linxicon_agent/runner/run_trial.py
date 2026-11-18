@@ -7,7 +7,8 @@ to start from that Player's settings. Its Knowledge Base comes from `--kb`:
 written after each completed Game). Roster KB files are never opened writable.
 
 Each run goes in `runs/trials/<name>/<UTC timestamp>/`: `manifest.json`,
-`kb.jsonl` for a fork, and one directory per Game (`jar.json`, `trace.jsonl`).
+`kb.jsonl` for a fork, and one directory per Game (`trace.jsonl`, and
+`jar.json` unless the Game plays on a pair set's cookie, see `pair_sets`).
 The manifest, the Traces and the run's ledger lines carry `trial: true`, and
 trial spend has its own cap.
 """
@@ -51,18 +52,18 @@ PRACTICE_EVAL_REFUSED = ("Practice-eval is held out: it is the yardstick, and it
 
 def _games(spec: str, runs: Path, repeat: int) -> list[tuple[Game, pair_sets.SetPair | None, dict[str, Any]]]:
     """Each Game to play, the set pair whose cookie it plays on (if any), and its Trace tags."""
-    kind, _, count = spec.partition(":")
-    if kind == "practice" and count.isdigit() and int(count) > 0:
-        return [(Game("practice"), None, {})] * int(count)
-    if kind == "practice-train" and re.fullmatch(r"\d+\.\.\d+", count):
+    kind, _, arg = spec.partition(":")
+    if kind == "practice" and arg.isdigit() and int(arg) > 0:
+        return [(Game("practice"), None, {})] * int(arg)
+    if kind == "practice-train" and re.fullmatch(r"\d+\.\.\d+", arg):
         raise ValueError("the Practice-train Set is not recorded yet; practice-train:i..j plays it once S8 has")
     if kind == "practice-eval" or spec == "set:practice-eval":
         raise ValueError(PRACTICE_EVAL_REFUSED)
     if spec == "set:practice-train":
         raise ValueError("the Practice-train Set plays through --games practice-train:i..j")
-    if kind == "set" and count:
-        return [(Game("practice", pair=(p.tl, p.br)), p, {"pair_set": count, "pair_n": p.n, "rep": rep})
-                for p in pair_sets.load(runs, count) for rep in range(1, repeat + 1)]
+    if kind == "set" and arg:
+        return [(Game("practice", pair=(p.tl, p.br)), p, {"pair_set": arg, "pair_n": p.n, "rep": rep})
+                for p in pair_sets.load(runs, arg) for rep in range(1, repeat + 1)]
     raise ValueError(f"unknown --games {spec!r}")
 
 

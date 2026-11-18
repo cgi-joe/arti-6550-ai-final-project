@@ -207,7 +207,7 @@ class LinxiconEnvironment(_BoardEnvironment):
         elif game.pair:
             # Same-cookie retry of the cookie's latest round; a round not yet played is used as is.
             state = self.client.load("practice")
-            if not _fresh(state):
+            if not _fresh(state) and (state.tl, state.br) == game.pair:
                 state = self.client.retry_practice(state.session.round_id)
             if (state.tl, state.br) != game.pair:
                 raise LinxiconError(f"this cookie holds {state.tl}/{state.br}, not {'/'.join(game.pair)}")

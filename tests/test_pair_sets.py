@@ -48,3 +48,12 @@ def test_a_failed_recording_leaves_no_set(tmp_path):
         pair_sets.load(tmp_path, "pilot-repeat")
     client, _ = recorded_site_clients(["twenty_writing/page_fresh.html"])
     assert len(pair_sets.record(tmp_path, "pilot-repeat", 1, client=client)) == 1
+
+
+@pytest.mark.parametrize("name", ["./practice-eval", "practice-eval/", "Pilot", "../kb", ""])
+def test_a_set_has_one_spelling(tmp_path, name):
+    client, _ = recorded_site_clients(["twenty_writing/page_fresh.html"])
+    with pytest.raises(ValueError, match="lowercase letters, digits and dashes"):
+        pair_sets.record(tmp_path, name, 1, client=client)
+    with pytest.raises(ValueError, match="lowercase letters, digits and dashes"):
+        pair_sets.load(tmp_path, name)
