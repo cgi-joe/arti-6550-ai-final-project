@@ -155,7 +155,7 @@ A new Jev model needs a new map: delete nothing; run `fit-calibration --model <i
 
 `linxicon_agent/kb/store.py` (spec §6, issue #8). Each agent has its own private
 `KnowledgeBase`, stored as one append-only JSONL file. Each line is one observation
-dated with its Game id and day:
+tagged with its Game id, Game type and day:
 - `{"kind": "game"}` marks a recorded Game.
 - `{"kind": "pair", "a", "b", "score", "linked"}` is a Pair Score from that Game. `a` and `b`
   are sorted, and `linked` says whether the Link was drawn when the pair was scored.
@@ -165,12 +165,14 @@ dated with its Game id and day:
 |---|---|
 | off | `KnowledgeBase.off()`: every lookup is empty, there is no prompt block, and nothing is written |
 | Daily-learned | `KnowledgeBase.open(path, before=day, writable=True)` on a new file |
-| Practice-frozen | `KnowledgeBase.open(checkpoint, before=day)`: read-only, and a write raises `PermissionError` |
-| Practice + Daily | `KnowledgeBase.fork(checkpoint, path, before=day)`: a copy, never over an existing file |
+| Practice-frozen | `KnowledgeBase.open(checkpoint, before=day)` on Warm-up Checkpoint 25: read-only, and a write raises `PermissionError` |
+| Practice + Daily | `KnowledgeBase.fork(checkpoint, path, before=day)`: a copy of Checkpoint 25, never over an existing file |
 
-`before=day` reads only lines dated before that day, so a Daily on day d sees the KB
-as it stood after day d−1. Practice runs open it with no `before`, so each game sees
-the writes of the games before it. `record_game(trace_events, game_id=, day=)`
+`before=day` hides Daily lines dated that day or later, including ones the same
+object writes, so a Daily on day d sees the KB as it stood after day d−1. Practice
+lines, such as a Warm-up Checkpoint's, are always read, even if the Checkpoint was
+finished that same day. Practice runs open the KB with no `before`, so each game sees the
+writes of the games before it. `record_game(trace_events, game_id=, day=)`
 writes a Game from its Trace. It raises without a `game_end`, so an unfinished or
 crashed Game writes nothing. Recording a Game id a second time adds nothing. The
 runner calls it after `play_game` returns. The Agent never writes.

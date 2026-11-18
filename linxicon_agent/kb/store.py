@@ -2,8 +2,9 @@
 
 Each line is one observation from a completed Game: a Pair Score
 (`a`, `b` sorted, `score`, `linked` in that Game) or an invalid word, with
-the Game's id and day. Opening with `before=d` reads only lines dated
-before d, so a Daily on day d sees the KB as it stood after day d−1.
+the Game's id, type and day. Opening with `before=d` hides Daily lines dated
+d or later, so a Daily on day d sees the KB as it stood after day d−1.
+Practice lines (a Warm-up Checkpoint's) are always read.
 """
 
 from __future__ import annotations
@@ -46,8 +47,8 @@ class KbHints:
 
 class KnowledgeBase:
     def __init__(self, path: Path | None, lines: list[dict[str, Any]], *, writable: bool,
-                 games: set[str] | None = None) -> None:
-        self.path, self.writable = path, writable
+                 before: date | None = None, games: set[str] | None = None) -> None:
+        self.path, self.writable, self.before = path, writable, before
         self.enabled = path is not None  # off: every lookup is empty and nothing is written
         self._games = set(games or ())  # every recorded Game, whatever the date filter
         self._scores: dict[tuple[str, str], float] = {}
@@ -57,31 +58,33 @@ class KnowledgeBase:
         for line in lines:
             self._add(line)
 
+    def _visible(self, line: dict[str, Any]) -> bool:
+        return self.before is None or line["type"] != "daily" or date.fromisoformat(line["day"]) < self.before
+
     @classmethod
     def open(cls, path: Path, *, before: date | None = None, writable: bool = False) -> KnowledgeBase:
         lines = [json.loads(x) for x in path.read_text().splitlines() if x] if path.exists() else []
-        games = {x["game"] for x in lines}
-        if before is not None:
-            lines = [x for x in lines if date.fromisoformat(x["day"]) < before]
-        return cls(path, lines, writable=writable, games=games)
+        return cls(path, lines, writable=writable, before=before, games={x["game"] for x in lines})
 
     @classmethod
     def off(cls) -> KnowledgeBase:
         return cls(None, [], writable=False)
 
     @classmethod
-    def fork(cls, snapshot: Path, path: Path, *, before: date | None = None) -> KnowledgeBase:
-        """A writable copy of `snapshot` at `path` (Practice + Daily starts from Checkpoint 25 this way)."""
+    def fork(cls, checkpoint: Path, path: Path, *, before: date | None = None) -> KnowledgeBase:
+        """A writable copy of `checkpoint` at `path` (Practice + Daily starts from Warm-up Checkpoint 25 this way)."""
         if path.exists():
             raise FileExistsError(f"{path} already exists; a fork never overwrites a Knowledge Base")
         path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(snapshot, path)
+        shutil.copyfile(checkpoint, path)
         return cls.open(path, before=before, writable=True)
 
     def has_game(self, game_id: str) -> bool:
         return game_id in self._games
 
     def _add(self, line: dict[str, Any]) -> None:
+        if not self._visible(line):
+            return
         if line["kind"] == "pair":
             a, b, score = line["a"], line["b"], line["score"]
             self._scores[(a, b)] = score
@@ -151,7 +154,8 @@ class KnowledgeBase:
                 a, b = sorted((e["word"], w))
                 lines.append({"kind": "pair", "a": a, "b": b, "score": score,
                               "linked": frozenset((a, b)) in linked})
-        lines = [{**x, "game": game_id, "day": day.isoformat()} for x in lines]
+        game_type = next(e["game"]["type"] for e in events if e["event"] == "game_start")
+        lines = [{**x, "game": game_id, "type": game_type, "day": day.isoformat()} for x in lines]
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.path.open("a") as f:
             for line in lines:
