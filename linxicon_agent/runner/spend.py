@@ -4,7 +4,8 @@ The ledger is one JSONL file, one line per OpenRouter call, tagged with its run
 and Player. The guard stops a run before a call could take the ledger's total
 past the cap: each call reserves `reserve_usd` (the most one call is expected
 to cost) until its real cost is known, so Players in parallel can't race past
-the cap together.
+the cap together. Trials (and audits) have their own cap: a trial guard counts
+and writes only lines tagged `trial`, a Roster guard only the others.
 """
 
 from __future__ import annotations
@@ -21,10 +22,10 @@ class SpendCapReached(RuntimeError):
 
 
 class SpendGuard:
-    def __init__(self, ledger: Path, *, cap_usd: float, reserve_usd: float) -> None:
-        self.ledger, self.cap_usd, self.reserve_usd = ledger, cap_usd, reserve_usd
+    def __init__(self, ledger: Path, *, cap_usd: float, reserve_usd: float, trial: bool = False) -> None:
+        self.ledger, self.cap_usd, self.reserve_usd, self.trial = ledger, cap_usd, reserve_usd, trial
         self._lock = threading.Lock()
-        self._spent = spent(ledger)
+        self._spent = spent(ledger, trial=trial)
         self._reserved = 0.0
 
     def before_call(self) -> None:
@@ -36,6 +37,8 @@ class SpendGuard:
     def record(self, usage: dict[str, Any], **tags: Any) -> None:
         """Settle one call: its reservation is released and its real cost written to the ledger."""
         line = {"at": datetime.now(UTC).isoformat(timespec="milliseconds"), **tags, **usage}
+        if self.trial:
+            line["trial"] = True
         with self._lock:
             self._reserved = max(0.0, self._reserved - self.reserve_usd)
             self._spent += usage["cost_usd"]
@@ -44,8 +47,9 @@ class SpendGuard:
                 f.write(json.dumps(line) + "\n")
 
 
-def spent(ledger: Path) -> float:
-    """The total cost the ledger records."""
+def spent(ledger: Path, *, trial: bool = False) -> float:
+    """The total cost the ledger records for trials, or for everything else."""
     if not ledger.exists():
         return 0.0
-    return sum(json.loads(line)["cost_usd"] for line in ledger.read_text().splitlines() if line)
+    lines = [json.loads(line) for line in ledger.read_text().splitlines() if line]
+    return sum(x["cost_usd"] for x in lines if x.get("trial", False) == trial)

@@ -1,0 +1,89 @@
+"""An agent Player's settings → its Agent, shared by run-daily and run-trial.
+
+A Player's settings are a TOML table: `generator` (a, b, c or J), optional
+`lam` and `tau` (V's λ and τ, for (c) and (J)), and, in the Roster config, `kb`
+(its Knowledge Base condition, see `open_kb`).
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator, Mapping
+from contextlib import ExitStack, contextmanager
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from linxicon_agent.agent.loop import Agent
+from linxicon_agent.agent.openrouter import OpenRouterClient
+from linxicon_agent.agent.value import LAMBDA, TAU
+from linxicon_agent.jev.calibration import CalibrationMap
+from linxicon_agent.jev.client import JevClient
+from linxicon_agent.jev.fit import map_path
+from linxicon_agent.kb.store import KnowledgeBase
+from linxicon_agent.runner.spend import SpendGuard
+
+SETTINGS = {"generator", "lam", "tau", "kb"}
+
+
+def check(settings: Mapping[str, Any]) -> None:
+    """Raise ValueError on a setting that would otherwise be silently ignored, e.g. a misspelt `tau`."""
+    if unknown := set(settings) - SETTINGS:
+        raise ValueError(f"unknown Player settings: {', '.join(sorted(unknown))}")
+    if settings.get("generator") not in ("a", "b", "c", "J"):
+        raise ValueError(f"generator must be a, b, c or J, not {settings.get('generator')!r}")
+
+
+def manifest_fields(settings: Mapping[str, Any]) -> dict[str, Any]:
+    """The settings as the run manifest records them; (J) adds its calibration map's SHA-256."""
+    fields = dict(settings)
+    if settings["generator"] == "J":
+        fields["calibration_sha256"] = CalibrationMap.load(map_path()).sha256
+    return fields
+
+
+def open_kb(condition: str, own: Path, *, before: date | None = None) -> KnowledgeBase:
+    """A Player's Knowledge Base. `own` is the Player's own file; `condition` is one of
+    - `none`: off;
+    - `daily-learned`: `own`, read and written;
+    - `ro:<path>`: a read-only view of `path` (a Warm-up Checkpoint or a Roster KB);
+    - `fork:<path>`: `own`, first copied from `path` if it doesn't exist yet.
+    `<path>@YYYY-MM-DD` takes `path` as it stood after that day: later Daily lines are left out.
+    `before` is the date filter (a Daily on that day sees only earlier Daily lines)."""
+    kind, _, source = condition.partition(":")
+    if condition == "none":
+        return KnowledgeBase.off()
+    if condition == "daily-learned":
+        return KnowledgeBase.open(own, before=before, writable=True)
+    if kind in ("ro", "fork") and source:
+        after = None  # the first day whose Daily lines are left out
+        if m := re.fullmatch(r"(.+)@(\d{4}-\d{2}-\d{2})", source):
+            source, after = m[1], date.fromisoformat(m[2]) + timedelta(days=1)
+        if not Path(source).is_file():
+            raise ValueError(f"no Knowledge Base at {source}")
+        if kind == "ro":
+            return KnowledgeBase.open(Path(source), before=min(filter(None, (before, after)), default=None))
+        if own.exists():
+            return KnowledgeBase.open(own, before=before, writable=True)
+        return KnowledgeBase.fork(Path(source), own, before=before, copy_before=after)
+    raise ValueError(f"unknown Knowledge Base condition {condition!r}")
+
+
+@contextmanager
+def agent(settings: Mapping[str, Any], *, model: str, guard: SpendGuard, tags: Mapping[str, Any],
+          kb: KnowledgeBase, openrouter_transport: httpx.BaseTransport | None = None,
+          jev_transport: httpx.BaseTransport | None = None) -> Iterator[Agent]:
+    """The Player's Agent, with its OpenRouter (and for (J), Jev) client open. Every call goes
+    through `guard` and into the ledger with `tags`."""
+    hooks: dict[str, Any] = {"before_call": guard.before_call,
+                             "on_usage": lambda usage: guard.record(usage, **tags)}
+    with ExitStack() as stack:
+        llm = stack.enter_context(OpenRouterClient(model=model, transport=openrouter_transport, **hooks))
+        jev = calibration = None
+        if settings["generator"] == "J":
+            jev = stack.enter_context(JevClient(transport=jev_transport, **hooks))
+            calibration = CalibrationMap.load(map_path())
+        yield Agent(llm, generator=settings["generator"], kb=kb, jev=jev, calibration=calibration,
+                    lam=settings.get("lam", LAMBDA), tau=settings.get("tau", TAU))

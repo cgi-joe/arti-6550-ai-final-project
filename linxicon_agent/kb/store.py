@@ -71,12 +71,19 @@ class KnowledgeBase:
         return cls(None, [], writable=False)
 
     @classmethod
-    def fork(cls, checkpoint: Path, path: Path, *, before: date | None = None) -> KnowledgeBase:
-        """A writable copy of `checkpoint` at `path` (Practice + Daily starts from Warm-up Checkpoint 25 this way)."""
+    def fork(cls, checkpoint: Path, path: Path, *, before: date | None = None,
+             copy_before: date | None = None) -> KnowledgeBase:
+        """A writable copy of `checkpoint` at `path` (Practice + Daily starts from Warm-up Checkpoint 25 this way).
+        With `copy_before`, Daily lines dated that day or later are not copied."""
         if path.exists():
             raise FileExistsError(f"{path} already exists; a fork never overwrites a Knowledge Base")
         path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(checkpoint, path)
+        if copy_before is None:
+            shutil.copyfile(checkpoint, path)
+        else:
+            view = cls(None, [], writable=False, before=copy_before)
+            path.write_text("".join(x + "\n" for x in checkpoint.read_text().splitlines()
+                                    if x and view._visible(json.loads(x))))
         return cls.open(path, before=before, writable=True)
 
     def has_game(self, game_id: str) -> bool:
