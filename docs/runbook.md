@@ -61,7 +61,7 @@ uv run run-daily --human-done           # after the human's game: show the agent
 - Each Player's Game lives in `runs/daily/<gameId>/<player>/` (`jar.json`, `trace.jsonl`, `manifest.json`), next to the human's. A dry run goes to `runs/dry-run/<UTC date>/<player>/` and plays a Fake pair with no Pair Scores, so its games never Link: it checks the plumbing, not the play.
 - Requests to linxicon.com share one rate across all Players (`rate` in the config, default 2.5/s), on top of each Player's own 1 s gap.
 - **Hidden results:** without `--human-done`, the run prints only how many Players have finished. Don't open the agents' Traces before the human plays. `--human-done` writes `runs/daily/<gameId>/human_done`. From then on, every `run-daily` that day prints each Player's status and Placements.
-- **Knowledge Bases:** a Player's `kb` in the config picks its condition: `none` (the default), `daily-learned`, `ro:<path>` or `fork:<path>`. A Player with a KB keeps its own file, `runs/kb/<player>.jsonl`. Each completed Game is written to it (`record_game`), and a Daily on day d reads only Daily lines from before d. A dry run keeps its KBs in `runs/dry-run/<UTC date>/kb/`, never in `runs/kb/`. Never edit or delete a Roster KB file.
+- **Knowledge Bases:** a Player's `kb` in the config picks its condition: `none` (the default), `daily-learned`, `practice-frozen`, `practice-daily`, `ro:<path>` or `fork:<path>`. A Player with a KB keeps its own file, `runs/kb/<player>.jsonl`. `practice-frozen` reads its generator's Warm-up Checkpoint 25 read-only, and `practice-daily` starts its own file as a copy of it (see [Practice-train](#practice-train-run-train)). Until Checkpoint 25 exists, these Players wait: `run-daily` prints `waiting for Warm-up Checkpoint 25` and plays the others. They play from the first day it exists. Each completed Game is written to it (`record_game`), and a Daily on day d reads only Daily lines from before d. A dry run keeps its KBs in `runs/dry-run/<UTC date>/kb/`, never in `runs/kb/`. Never edit or delete a Roster KB file.
 - **Ledger:** every OpenRouter and Jev call, including a dry run's, adds one line to `runs/ledger.jsonl` (`run`, `player`, tokens, `cost_usd`, `request_id`; Jev lines also have `board_word`). See [Reading the ledger](#reading-the-ledger).
 - **Spend guard:** before each call, the run checks that the Roster's spend in the ledger (every line without `trial`), plus `reserve_usd` for each call in flight, stays within `cap_usd`. When it would not, each Player stops at its next call with a `spend cap` incident, and the run exits non-zero. To go on, raise the cap in the config (a deliberate decision), then run again.
 
@@ -88,7 +88,7 @@ uv run run-trial --player trials/J-tau02.toml --games practice:5 --kb fork:runs/
   fork = "J-daily"
   tau = 0.2
   ```
-- **`--games`:** `practice:N` plays N fresh random Practice Games, each on its own cookie. `set:<name>` plays every pair of a recorded [pair set](#pair-sets-record-pairs) in order, on the pair's own cookie; add `--repeat K` to play each pair K times in a row. `practice-train:i..j` is refused until S8 records the Practice-train Set. **Practice-eval is always refused** (it is the held-out yardstick), except under `--audit-eval` below.
+- **`--games`:** `practice:N` plays N fresh random Practice Games, each on its own cookie. `set:<name>` plays every pair of a recorded [pair set](#pair-sets-record-pairs) in order, on the pair's own cookie; add `--repeat K` to play each pair K times in a row. `practice-train:i..j` plays pairs i to j of the Practice-train Set the same way. **Practice-eval is always refused** (it is the held-out yardstick), except under `--audit-eval` below.
 - **`--kb`:**
   - `none` (default): no Knowledge Base.
   - `ro:<path>`: a read-only view of any KB file, such as a Warm-up Checkpoint or a Roster Player's `runs/kb/<player>.jsonl`. Nothing is written.
@@ -113,9 +113,27 @@ uv run run-trial --player trials/pilot-a.toml --games set:pilot-repeat --repeat 
 
 - The set lives in `runs/pairs/<name>/`: `pairs.jsonl` (`n`, `tl`, `br`, `recorded_at`) and one directory per pair (`01/`, …) with its `jar.json`. Never delete a pair's jar: the pair is gone with it.
 - A set is fixed once recorded: recording the same name again is refused. A recording that fails leaves no set.
+- Sets are disjoint: a drawn pair that is already in a recorded set (either way round), or earlier in the same set, is redrawn on a fresh cookie, up to 5 times per pair.
 - Each replay retries the cookie's latest round, and the run stops if that round is not the recorded pair. A Game's Trace tags `pair_set`, `pair_n` and `rep` on `game_start`.
 - Two runs can't play the same pair at once. A Game holds its pair's lock, and another run waits for it (it prints `waiting for pair NN`), so two Players started on one set together take turns, Game by Game.
 - A set's name is lowercase letters, digits and dashes. `set:practice-eval` is refused like any Practice-eval play, and `set:practice-train` points to `practice-train:i..j`.
+
+### Practice-train (`run-train`)
+
+The Practice-train Set (100 pairs) builds the Practice-KB Players' Knowledge Bases before they play Dailies. Record it and the Practice-eval Set (20 pairs) once, then train in stages:
+
+```bash
+uv run record-pairs --set practice-train --n 100
+uv run record-pairs --set practice-eval --n 20     # disjoint from Practice-train
+uv run run-train --to 25                           # (c) and (J) play pairs 1..25: Checkpoints 5, 10, 20, 25
+uv run run-train --to 100                          # later (S9): continues from pair 26
+```
+
+- There is one trainer per generator, `train-c` and `train-J`. Each plays with the settings of its Roster Practice-KB Players (`kb = "practice-frozen"` or `"practice-daily"`); if those Players' settings differ, the run is refused. `--generators c` (or `J`) trains one of them.
+- Each trainer lives in `runs/practice-train/<c|J>/`: `manifest.json`, `kb.jsonl` (its Knowledge Base, written after each completed Game), one directory per pair (`001/trace.jsonl`, …) and `checkpoints/<n>.jsonl`. **Warm-up Checkpoint n** is a frozen copy of `kb.jsonl` after Game n, for n in 5, 10, 20, 25, 50, 75, 100. It is taken once and never overwritten. Never edit or delete a Checkpoint or a trainer's `kb.jsonl`.
+- The pairs play in order, each on the pair's own cookie under its lock, so (c) and (J) take turns on each pair. Requests share the config's `rate`. Don't run `run-train` while `run-daily` runs: the two processes don't share a rate limit.
+- **Spend** counts against the Roster's `cap_usd` (the evaluation budget), not the trial cap. Ledger lines have `run: practice-train` and `player: train-c` or `train-J`.
+- **Stops and resuming:** a trainer stops at its first failed Game and the run exits non-zero; the other trainer goes on. Run the same command again to continue from the first unfinished pair. An unfinished Game is played again from a fresh retry of its pair. Its old Trace is kept as `trace.stopped-<k>.jsonl` and it wrote nothing to the KB.
 
 ### Audits
 

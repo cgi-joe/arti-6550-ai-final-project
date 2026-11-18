@@ -1,6 +1,7 @@
 # The Roster's agent Players for run-daily (spec §7, §8).
-# kb: none (default) | daily-learned | ro:<path> | fork:<path> (see linxicon_agent/runner/players.py).
-# The Practice-frozen and Practice + Daily Players join once Warm-up Checkpoint 25 exists (S8).
+# kb: none (default) | daily-learned | practice-frozen | practice-daily | ro:<path> | fork:<path>
+# (see linxicon_agent/runner/players.py). The Practice-frozen and Practice + Daily Players wait in run-daily
+# until their generator's Warm-up Checkpoint 25 exists (run-train), then play from that day on.
 
 model = "anthropic/claude-haiku-5.5"
 rate = 2.5  # linxicon.com requests per second, all Players together
@@ -29,3 +30,19 @@ kb = "daily-learned"
 [players.J-daily]
 generator = "J"
 kb = "daily-learned"
+
+[players.c-practice]
+generator = "c"
+kb = "practice-frozen"
+
+[players.J-practice]
+generator = "J"
+kb = "practice-frozen"
+
+[players.c-practice-daily]
+generator = "c"
+kb = "practice-daily"
+
+[players.J-practice-daily]
+generator = "J"
+kb = "practice-daily"

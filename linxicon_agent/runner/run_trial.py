@@ -55,8 +55,12 @@ def _games(spec: str, runs: Path, repeat: int) -> list[tuple[Game, pair_sets.Set
     kind, _, arg = spec.partition(":")
     if kind == "practice" and arg.isdigit() and int(arg) > 0:
         return [(Game("practice"), None, {})] * int(arg)
-    if kind == "practice-train" and re.fullmatch(r"\d+\.\.\d+", arg):
-        raise ValueError("the Practice-train Set is not recorded yet; practice-train:i..j plays it once S8 has")
+    if kind == "practice-train" and (m := re.fullmatch(r"(\d+)\.\.(\d+)", arg)):
+        train, (i, j) = pair_sets.load(runs, "practice-train"), (int(m[1]), int(m[2]))
+        if not 1 <= i <= j <= len(train):
+            raise ValueError(f"practice-train:i..j plays pairs i to j of the Practice-train Set, 1..{len(train)}")
+        return [(Game("practice", pair=(p.tl, p.br)), p, {"pair_set": "practice-train", "pair_n": p.n})
+                for p in train[i - 1:j]]
     if kind == "practice-eval" or spec == "set:practice-eval":
         raise ValueError(PRACTICE_EVAL_REFUSED)
     if spec == "set:practice-train":
@@ -115,7 +119,7 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
     """`environment` (tests): play it instead of linxicon.com, given the Placement Budget."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--player", type=Path, required=True, help="the Trial Agent's TOML")
-    parser.add_argument("--games", help="practice:N or set:<name> (practice-train:i..j once S8 records the set)")
+    parser.add_argument("--games", help="practice:N, practice-train:i..j or set:<name>")
     parser.add_argument("--repeat", type=int, default=1, help="with set:<name>, play each pair this many times")
     parser.add_argument("--kb", default="none",
                         help="none | ro:<path>[@YYYY-MM-DD] | fork:<path>[@YYYY-MM-DD] (default: none)")

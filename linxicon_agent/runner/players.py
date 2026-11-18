@@ -26,6 +26,13 @@ from linxicon_agent.kb.store import KnowledgeBase
 from linxicon_agent.runner.spend import SpendGuard
 
 SETTINGS = {"generator", "lam", "tau", "kb"}
+PRACTICE_KB = ("practice-frozen", "practice-daily")  # start from Warm-up Checkpoint 25 (see run_train)
+PRACTICE_CHECKPOINT = 25
+
+
+def checkpoint_path(runs: Path, generator: str, n: int = PRACTICE_CHECKPOINT) -> Path:
+    """Warm-up Checkpoint n of the (c) or (J) trainer (see run_train)."""
+    return runs / "practice-train" / generator / "checkpoints" / f"{n}.jsonl"
 
 
 def check(settings: Mapping[str, Any]) -> None:
@@ -44,10 +51,13 @@ def manifest_fields(settings: Mapping[str, Any]) -> dict[str, Any]:
     return fields
 
 
-def open_kb(condition: str, own: Path, *, before: date | None = None) -> KnowledgeBase:
+def open_kb(condition: str, own: Path, *, before: date | None = None,
+            checkpoint: Path | None = None) -> KnowledgeBase:
     """A Player's Knowledge Base. `own` is the Player's own file; `condition` is one of
     - `none`: off;
     - `daily-learned`: `own`, read and written;
+    - `practice-frozen`: a read-only view of `checkpoint`, Warm-up Checkpoint 25;
+    - `practice-daily`: `own`, first copied from `checkpoint` if it doesn't exist yet;
     - `ro:<path>`: a read-only view of `path` (a Warm-up Checkpoint or a Roster KB);
     - `fork:<path>`: `own`, first copied from `path` if it doesn't exist yet.
     `<path>@YYYY-MM-DD` takes `path` as it stood after that day: later Daily lines are left out.
@@ -57,6 +67,14 @@ def open_kb(condition: str, own: Path, *, before: date | None = None) -> Knowled
         return KnowledgeBase.off()
     if condition == "daily-learned":
         return KnowledgeBase.open(own, before=before, writable=True)
+    if condition in PRACTICE_KB:
+        if condition == "practice-daily" and own.exists():
+            return KnowledgeBase.open(own, before=before, writable=True)
+        if checkpoint is None or not checkpoint.is_file():
+            raise ValueError(f"{condition}: no Warm-up Checkpoint at {checkpoint}")
+        if condition == "practice-frozen":
+            return KnowledgeBase.open(checkpoint, before=before)
+        return KnowledgeBase.fork(checkpoint, own, before=before)
     if kind in ("ro", "fork") and source:
         as_of_before = None  # `@day`: Daily lines from the next day on are left out
         if m := re.fullmatch(r"(.+)@(\d{4}-\d{2}-\d{2})", source):

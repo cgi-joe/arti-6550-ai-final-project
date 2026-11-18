@@ -57,3 +57,14 @@ def test_a_set_has_one_spelling(tmp_path, name):
         pair_sets.record(tmp_path, name, 1, client=client)
     with pytest.raises(ValueError, match="lowercase letters, digits and dashes"):
         pair_sets.load(tmp_path, name)
+
+
+def test_a_pair_already_in_another_set_is_redrawn_on_a_fresh_cookie(tmp_path):
+    client, _ = recorded_site_clients(["twenty_writing/page_fresh.html"])
+    pair_sets.record(tmp_path, "practice-train", 1, client=client)
+
+    client, jars = recorded_site_clients(["twenty_writing/page_fresh.html", "practice_page_fresh.html"])
+    [pair] = pair_sets.record(tmp_path, "practice-eval", 1, client=client)
+
+    assert (pair.tl, pair.br) == ("qualify", "gentleman")  # twenty/writing is Practice-train's
+    assert len(jars) == 2  # the redraw is a new cookie: the first one holds the other set's pair

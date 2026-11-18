@@ -4,7 +4,8 @@ Linxicon replays a Practice pair only on the cookie that holds it (same-cookie
 retry), so each pair keeps its own cookie. A set lives in
 `runs/pairs/<name>/`: `pairs.jsonl` (one line per pair: `n`, `tl`, `br`,
 `recorded_at`) and one directory per pair (`01/`, `02/`, ...) with its
-`jar.json`. Recording places nothing. A set is fixed once recorded.
+`jar.json`. Recording places nothing. A set is fixed once recorded, and sets
+are disjoint: a pair already in a recorded set (either way round) is redrawn.
 
 Every Player plays pair n on that pair's cookie, so two runs can't play the
 same pair at once: a Game holds the pair's lock while it plays (`hold`).
@@ -31,6 +32,8 @@ from linxicon_agent.adapter.client import LinxiconClient, LinxiconError
 from linxicon_agent.adapter.seroval import SerovalError
 from linxicon_agent.env.environment import Game, LinxiconEnvironment
 from linxicon_agent.runner.run_daily import DEFAULT_RUNS
+
+MAX_DRAWS = 5  # fresh cookies tried per pair before giving up on a pair no set has
 
 
 @dataclass(frozen=True)
@@ -67,13 +70,23 @@ def record(runs: Path, name: str, count: int, *,
     root = _root(runs, name)
     if root.exists():
         raise ValueError(f"pair set {name!r} is already recorded in {root}: a set is fixed once recorded")
+    taken = {frozenset((p.tl, p.br)) for other in sorted(root.parent.glob("*/pairs.jsonl"))
+             if not other.parent.name.startswith(".")  # another recording in progress
+             for p in load(runs, other.parent.name)}
     tmp = root.with_name(f".{name}.recording-{os.getpid()}")
     try:
         lines = []
         for n in range(1, count + 1):
-            (tmp / f"{n:02d}").mkdir(parents=True)
-            with client(tmp / f"{n:02d}" / "jar.json") as c:
-                obs = LinxiconEnvironment(c).start(Game("practice"))
+            for _ in range(MAX_DRAWS):
+                shutil.rmtree(tmp / f"{n:02d}", ignore_errors=True)  # a redraw starts on a fresh cookie
+                (tmp / f"{n:02d}").mkdir(parents=True)
+                with client(tmp / f"{n:02d}" / "jar.json") as c:
+                    obs = LinxiconEnvironment(c).start(Game("practice"))
+                if frozenset((obs.tl, obs.br)) not in taken:
+                    break
+            else:
+                raise ValueError(f"pair {n}: {MAX_DRAWS} draws in a row were already in a recorded set")
+            taken.add(frozenset((obs.tl, obs.br)))
             lines.append({"n": n, "tl": obs.tl, "br": obs.br,
                           "recorded_at": datetime.now(UTC).isoformat(timespec="seconds")})
         (tmp / "pairs.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines))

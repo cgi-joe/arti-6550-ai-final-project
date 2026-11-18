@@ -9,7 +9,10 @@ finished ones. Results stay hidden until `--human-done` marks the day.
 
 A Player with a Knowledge Base (`kb` in its config, see `players.open_kb`) keeps
 its own file in `runs/kb/<player>.jsonl`, and each completed Game is written to
-it. The Daily on day d reads only Daily lines from before d.
+it. The Daily on day d reads only Daily lines from before d. The Practice-KB
+Players (`practice-frozen`, `practice-daily`) start from their generator's Warm-up
+Checkpoint 25 (`run-train`); until it exists they wait, and play from the first
+day it does.
 
 With `--dry-run` the Players play the FakeEnvironment instead, under
 `runs/dry-run/<UTC date>/<player>/`, with their Knowledge Bases in
@@ -117,11 +120,19 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
     limiter = RateLimiter(config.rate)
     guard = SpendGuard(args.runs / "ledger.jsonl", cap_usd=config.cap_usd, reserve_usd=config.reserve_usd)
 
+    def checkpoint(player: str) -> Path:
+        return players.checkpoint_path(args.runs, config.players[player]["generator"])
+
+    waiting = [p for p, s in config.players.items() if s.get("kb") in players.PRACTICE_KB
+               and not checkpoint(p).exists() and not (s["kb"] == "practice-daily" and (kb_dir / f"{p}.jsonl").exists())]
+    playing = [p for p in config.players if p not in waiting]
+
     def play(player: str) -> None:
         settings = config.players[player]
         game_dir = day_dir / player
         trace_path = game_dir / "trace.jsonl"
-        kb = players.open_kb(settings.get("kb", "none"), kb_dir / f"{player}.jsonl", before=day)
+        kb = players.open_kb(settings.get("kb", "none"), kb_dir / f"{player}.jsonl", before=day,
+                             checkpoint=checkpoint(player))
         history = None
         if trace_path.exists():
             events = read_trace(trace_path)
@@ -149,8 +160,8 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
             kb.record_game(read_trace(trace_path), game_id=run, day=day)
 
     failed = 0
-    with ThreadPoolExecutor(max_workers=len(config.players)) as pool:
-        futures = {p: pool.submit(play, p) for p in config.players}
+    with ThreadPoolExecutor(max_workers=max(1, len(playing))) as pool:
+        futures = {p: pool.submit(play, p) for p in playing}
         for player, future in futures.items():
             if error := future.exception():
                 failed += 1
@@ -160,7 +171,9 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
     if args.human_done:
         marker.parent.mkdir(parents=True, exist_ok=True)
         marker.touch()
-    ends = {p: _game_end(day_dir / p / "trace.jsonl") for p in config.players}
+    if waiting:
+        print(f"{', '.join(waiting)}: waiting for Warm-up Checkpoint {players.PRACTICE_CHECKPOINT}")
+    ends = {p: _game_end(day_dir / p / "trace.jsonl") for p in playing}
     if marker.exists():
         for player, end in ends.items():
             print(f"{player}: " + ("unfinished" if end is None else end["status"]
