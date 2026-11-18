@@ -4,6 +4,7 @@ import http.server
 import json
 import shutil
 import threading
+import time
 
 import pytest
 
@@ -49,3 +50,18 @@ def test_each_screenshot_loads_the_page_with_the_players_cookie(tmp_path, site):
     assert sorted(p.name for p in (tmp_path / "shots").iterdir()) == ["01.png", "02.png", "latest.png"]
     assert (tmp_path / "shots" / "01.png").read_bytes()[:4] == b"\x89PNG"
     assert [s for s in seen if s[0] == "/play/daily"] == [("/play/daily", "player=p-1")] * 2
+
+
+def test_a_screenshot_waits_for_the_page_to_settle(tmp_path, site):
+    url, _ = site
+    shots = Screenshots(tmp_path / "jar.json", "daily", tmp_path / "shots", base_url=url)
+    try:
+        start = time.monotonic()
+        shots.take(1, settle=0)
+        quick = time.monotonic() - start
+        start = time.monotonic()
+        shots.take(2, settle=1.5)
+        settled = time.monotonic() - start
+    finally:
+        shots.close()
+    assert settled >= 1.5 > quick
