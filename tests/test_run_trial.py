@@ -273,6 +273,42 @@ def test_practice_train_pairs_wait_for_the_recorded_set(lab, capsys):
     assert "Practice-train Set is not recorded yet" in refused(lab, capsys, "--games", "practice-train:1..5")
 
 
+def pair_set(lab, name, pairs):
+    """A recorded pair set in the lab's runs directory (the Fake ignores its cookies)."""
+    root = lab / "runs" / "pairs" / name
+    for n in range(1, len(pairs) + 1):
+        (root / f"{n:02d}").mkdir(parents=True)
+    (root / "pairs.jsonl").write_text("".join(json.dumps({"n": n, "tl": tl, "br": br}) + "\n"
+                                              for n, (tl, br) in enumerate(pairs, 1)))
+
+
+def test_a_trial_replays_each_pair_of_a_set_repeat_times(lab):
+    pair_set(lab, "pilot-repeat", [("twenty", "writing"), ("weapon", "desire")])
+    assert run(lab, "--player", str(lab / "b-trial.toml"), "--games", "set:pilot-repeat", "--repeat", "2") == 0
+
+    [run_dir] = trial_runs(lab, "b-trial")
+    manifest = json.loads((run_dir / "manifest.json").read_text())
+    assert (manifest["games"], manifest["repeat"]) == ("set:pilot-repeat", 2)
+    starts = [read_trace(p)[0] for p in sorted(run_dir.glob("*/trace.jsonl"))]
+    assert [(s["game"]["pair"], s["pair_set"], s["pair_n"], s["rep"]) for s in starts] == [
+        (["twenty", "writing"], "pilot-repeat", 1, 1), (["twenty", "writing"], "pilot-repeat", 1, 2),
+        (["weapon", "desire"], "pilot-repeat", 2, 1), (["weapon", "desire"], "pilot-repeat", 2, 2)]
+
+
+@pytest.mark.parametrize("games, message", [
+    ("set:nothing-here", "no pair set 'nothing-here'"),
+    ("set:practice-eval", "Practice-eval is held out"),
+    ("set:practice-train", "practice-train:i..j"),
+])
+def test_set_games_are_refused_for_a_missing_or_held_out_set(lab, capsys, games, message):
+    assert message in refused(lab, capsys, "--games", games)
+
+
+@pytest.mark.parametrize("games", [["--games", "practice:2"], ["--allow-daily", "--purpose", "variance on the Daily"]])
+def test_repeat_needs_a_pair_set(lab, capsys, games):
+    assert "--repeat replays a pair set" in refused(lab, capsys, *games, "--repeat", "3")
+
+
 def test_a_practice_trial_never_sees_todays_daily_lines(lab):
     today = datetime.now(UTC).date().isoformat()
     roster = roster_kb(lab, DAY_1 + [("game", {}, "daily-1010", today),

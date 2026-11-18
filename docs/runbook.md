@@ -88,7 +88,7 @@ uv run run-trial --player trials/J-tau02.toml --games practice:5 --kb fork:runs/
   fork = "J-daily"
   tau = 0.2
   ```
-- **`--games`:** `practice:N` plays N fresh random Practice Games, each on its own cookie. `practice-train:i..j` is refused until S8 records the Practice-train Set. **Practice-eval is always refused** (it is the held-out yardstick), except under `--audit-eval` below.
+- **`--games`:** `practice:N` plays N fresh random Practice Games, each on its own cookie. `set:<name>` plays every pair of a recorded [pair set](#pair-sets-record-pairs) in order, on the pair's own cookie; add `--repeat K` to play each pair K times in a row. `practice-train:i..j` is refused until S8 records the Practice-train Set. **Practice-eval is always refused** (it is the held-out yardstick), except under `--audit-eval` below.
 - **`--kb`:**
   - `none` (default): no Knowledge Base.
   - `ro:<path>`: a read-only view of any KB file, such as a Warm-up Checkpoint or a Roster Player's `runs/kb/<player>.jsonl`. Nothing is written.
@@ -101,6 +101,21 @@ uv run run-trial --player trials/J-tau02.toml --games practice:5 --kb fork:runs/
 - `--budget N` lowers the Placement Budget (default 48), e.g. for a cheap check.
 - **Trial spend cap:** trials and audits share one cap, `trial_cap_usd` in `config/roster.toml` ($5; a config without it is refused), counted over the ledger's `trial` lines only. Roster spend doesn't count toward it, and trial spend doesn't count toward the Roster's `cap_usd`. When the cap would be passed, the run stops with a `spend cap` incident and exits non-zero.
 - **Stops:** a trial stops at the first Game that fails (site error, `RulesMismatch`, OpenRouter or Jev error, spend cap), prints that Game's directory and exits non-zero. Trials don't resume: start a new run. The failed Game wrote nothing to the KB.
+
+### Pair sets (`record-pairs`)
+
+A pair set is a fixed list of Practice pairs that several Players, or one Player several times, can play. Linxicon replays a Practice pair only on the cookie that holds it (same-cookie retry), so each pair keeps its own cookie.
+
+```bash
+uv run record-pairs --set pilot-repeat --n 3                                         # places nothing
+uv run run-trial --player trials/pilot-a.toml --games set:pilot-repeat --repeat 5   # each pair 5 times
+```
+
+- The set lives in `runs/pairs/<name>/`: `pairs.jsonl` (`n`, `tl`, `br`, `recorded_at`) and one directory per pair (`01/`, …) with its `jar.json`. Never delete a pair's jar: the pair is gone with it.
+- A set is fixed once recorded: recording the same name again is refused. A recording that fails leaves no set.
+- Each replay retries the cookie's latest round, and the run stops if that round is not the recorded pair. A Game's Trace tags `pair_set`, `pair_n` and `rep` on `game_start`.
+- Two runs can't play the same pair at once. A Game holds its pair's lock, and another run waits for it (it prints `waiting for pair NN`), so two Players on one set can run side by side, a pair apart.
+- `set:practice-eval` is refused like any Practice-eval play, and `set:practice-train` points to `practice-train:i..j`.
 
 ### Audits
 

@@ -30,7 +30,7 @@ Status = Literal["in_progress", "won", "budget-lost", "game-cap-lost"]
 @dataclass(frozen=True)
 class Game:
     type: GameType
-    replay_of: str | None = None  # Practice: a round to play again with the same pair
+    pair: tuple[str, str] | None = None  # Practice: replay this (tl, br) on the cookie that holds it
 
 
 @dataclass(frozen=True)
@@ -204,8 +204,13 @@ class LinxiconEnvironment(_BoardEnvironment):
             state = self.client.load("daily")
             if not _fresh(state):
                 raise LinxiconError("this cookie has already started today's Daily; resume it from its Trace")
-        elif game.replay_of:
-            state = self.client.retry_practice(game.replay_of)
+        elif game.pair:
+            # Same-cookie retry of the cookie's latest round; a round not yet played is used as is.
+            state = self.client.load("practice")
+            if not _fresh(state):
+                state = self.client.retry_practice(state.session.round_id)
+            if (state.tl, state.br) != game.pair:
+                raise LinxiconError(f"this cookie holds {state.tl}/{state.br}, not {'/'.join(game.pair)}")
         else:
             state = self.client.load("practice")
             if not _fresh(state):

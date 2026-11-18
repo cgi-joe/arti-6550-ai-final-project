@@ -3,6 +3,7 @@
 import pytest
 from helpers import RecordedSite
 
+from linxicon_agent.adapter.client import LinxiconError
 from linxicon_agent.env.environment import (
     FakeEnvironment,
     Game,
@@ -139,9 +140,23 @@ def test_linxicon_raises_when_the_game_disagrees_with_our_board():
         env.place("write")
 
 
-def test_linxicon_replays_a_practice_round_through_retry():
-    site = RecordedSite(["twenty_writing/page_fresh.html"], {})
+def test_linxicon_replays_a_pair_by_retrying_the_cookies_last_round():
+    site = RecordedSite(["practice_page_won.html", "twenty_writing/page_fresh.html"], {})
     env = LinxiconEnvironment(site.client())
-    assert env.start(Game("practice", replay_of="728606c8")).tl == "twenty"
-    post, get = site.requests
-    assert post.method == "POST" and b"roundId=728606c8" in post.content and get.method == "GET"
+    obs = env.start(Game("practice", pair=("twenty", "writing")))
+    assert (obs.tl, obs.br, obs.board) == ("twenty", "writing", ("twenty", "writing"))
+    load, retry, reload = site.requests
+    assert [load.method, retry.method, reload.method] == ["GET", "POST", "GET"]
+    assert b"roundId=728606c8" in retry.content
+
+
+def test_linxicon_plays_a_pairs_fresh_round_without_retrying():
+    site = RecordedSite(["twenty_writing/page_fresh.html"], {})
+    LinxiconEnvironment(site.client()).start(Game("practice", pair=("twenty", "writing")))
+    assert [r.method for r in site.requests] == ["GET"]
+
+
+def test_linxicon_refuses_a_pair_the_cookie_does_not_hold():
+    site = RecordedSite(["practice_page_fresh.html"], {})  # qualify/gentleman
+    with pytest.raises(LinxiconError, match="qualify/gentleman"):
+        LinxiconEnvironment(site.client()).start(Game("practice", pair=("twenty", "writing")))
