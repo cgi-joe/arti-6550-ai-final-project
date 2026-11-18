@@ -2,7 +2,9 @@
 
 A headless Chrome (the system install, via Playwright) loads `/play/<mode>`
 with the cookies from the Player's jar and saves the page as a PNG. It only
-loads the page, as a human's browser would; it places nothing.
+loads the page, as a human's browser would; it places nothing. The page animates
+after it loads (new words slide into place; a finished game recolors its chain),
+so each screenshot waits a moment first.
 """
 
 from __future__ import annotations
@@ -16,6 +18,8 @@ from playwright.sync_api import sync_playwright
 from linxicon_agent.adapter.client import BASE_URL
 
 VIEWPORT = {"width": 1280, "height": 1000}
+SETTLE_S = 1.0  # after a mid-game Placement: let the board's layout settle
+FINAL_SETTLE_S = 4.0  # after the game ends: let the chain finish recoloring
 
 
 class Screenshots:
@@ -26,14 +30,15 @@ class Screenshots:
         self._context = self._browser.new_context(viewport=VIEWPORT)
         self._page = self._context.new_page()
 
-    def take(self, n: int) -> Path:
-        """Screenshot the page now (after Placement `n`); also kept as `latest.png`."""
+    def take(self, n: int, settle: float = SETTLE_S) -> Path:
+        """Screenshot the page `settle` seconds after it loads (after Placement `n`); also kept as `latest.png`."""
         self._context.clear_cookies()
         cookies = json.loads(self.jar.read_text()) if self.jar.exists() else []
         if cookies:
             self._context.add_cookies([{"name": c["name"], "value": c["value"], "domain": c["domain"] or "linxicon.com",
                                         "path": c["path"] or "/"} for c in cookies])
         self._page.goto(self.url, wait_until="networkidle")
+        self._page.wait_for_timeout(settle * 1000)
         self.out_dir.mkdir(parents=True, exist_ok=True)
         path = self.out_dir / f"{n:02d}.png"
         self._page.screenshot(path=path)
