@@ -185,12 +185,16 @@ def main(argv: list[str] | None = None) -> int:
             TraceWriter(trace_path, player=args.player, game=game) as trace:
         try:
             if not args.no_screenshots:
-                from linxicon_agent.runner.screenshot import Screenshots
+                from linxicon_agent.runner.screenshot import FINAL_SETTLE_S, SETTLE_S, Screenshots
 
                 shots = Screenshots(game_dir / "jar.json", game.type, game_dir / "screenshots")
+
+                def screenshot(r: PlacementResult) -> None:
+                    settle = SETTLE_S if r.observation.status == "in_progress" else FINAL_SETTLE_S
+                    print(f"  screenshot: {shots.take(r.placement.n, settle)}")
             env = LinxiconEnvironment(client)
             play(env, game, trace, _read_word, print, history=history,
-                 on_placement=(lambda r: print(f"  screenshot: {shots.take(r.placement.n)}")) if shots else None)
+                 on_placement=screenshot if shots else None)
         except (LinxiconError, httpx.HTTPError) as e:
             trace.incident(type(e).__name__, message=str(e))
             print(f"relay: {e}\nThe Game is saved in {game_dir}; run the relay again to resume.", file=sys.stderr)
