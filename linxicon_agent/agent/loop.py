@@ -12,9 +12,10 @@ from linxicon_agent.agent.openrouter import OpenRouterClient, OpenRouterError
 from linxicon_agent.agent.prompts import board_state, messages, output_schema, ranked_anchors
 from linxicon_agent.agent.value import LAMBDA, TAU, side_p, value
 from linxicon_agent.env.environment import Environment, Game, Observation, Placement
-from linxicon_agent.env.rules import WORD_RE
+from linxicon_agent.env.rules import LINK_THRESHOLD, WORD_RE
 from linxicon_agent.jev.calibration import CalibrationMap
 from linxicon_agent.jev.client import JevClient, JevError
+from linxicon_agent.kb.store import KnowledgeBase
 from linxicon_agent.trace.trace import TraceWriter
 
 
@@ -48,7 +49,7 @@ def _parse(content: str, generator: str) -> dict[str, Any]:
 
 class Agent:
     def __init__(self, client: OpenRouterClient, *, generator: str,
-                 is_invalid: Callable[[str], bool] | None = None,
+                 kb: KnowledgeBase | None = None, is_invalid: Callable[[str], bool] | None = None,
                  jev: JevClient | None = None, calibration: CalibrationMap | None = None,
                  lam: float = LAMBDA, tau: float = TAU) -> None:
         if generator not in ("a", "b", "c", "J"):
@@ -58,7 +59,8 @@ class Agent:
         if generator == "J" and calibration.model != jev.model:
             raise ValueError(f"Calibration map is for {calibration.model}, not {jev.model}")
         self.client, self.generator = client, generator
-        self.is_invalid = is_invalid
+        self.kb = kb or KnowledgeBase.off()
+        self.is_invalid = is_invalid or (self.kb.is_invalid if self.kb.enabled else None)
         self.jev, self.calibration, self.lam, self.tau = jev, calibration, lam, tau
         self.reset()
 
@@ -69,8 +71,10 @@ class Agent:
         self._jev_cache: dict[tuple[str, str], float] = {}
 
     def _jev_p(self, words: list[str], board_words: list[str], calls: list[dict[str, Any]]) -> None:
-        """Fill the Game's cache with raw p for every (Board word, Candidate) pair, one request per Board word."""
-        todo = {w: [c for c in words if (w, c) not in self._jev_cache] for w in board_words}
+        """Fill the Game's cache with raw p for every (Board word, Candidate) pair the KB has no Pair Score
+        for, one request per Board word."""
+        todo = {w: [c for c in words if (w, c) not in self._jev_cache and self.kb.pair_score(w, c) is None]
+                for w in board_words}
         todo = {w: cs for w, cs in todo.items() if cs}
 
         def one(board_word: str) -> tuple[str, list[str], dict[str, float] | None, Exception | None]:
@@ -110,8 +114,11 @@ class Agent:
         finally:
             self._jev_wait_ms += (perf_counter() - started) * 1000
         for c in survivors:
-            c["p_raw"] = {w: self._jev_cache[(w, c["word"])] for w in sides}
-            c["p"] = {w: self.calibration(v) for w, v in c["p_raw"].items()}
+            # A known KB Pair Score replaces Jev's p: 1 if it clears the Link threshold, else 0.
+            c["p_kb"] = {w: s for w in sides if (s := self.kb.pair_score(w, c["word"])) is not None}
+            c["p_raw"] = {w: self._jev_cache[(w, c["word"])] for w in sides if w not in c["p_kb"]}
+            c["p"] = {w: float(c["p_kb"][w] >= LINK_THRESHOLD) if w in c["p_kb"] else self.calibration(c["p_raw"][w])
+                      for w in sides}
             c["P_S"], c["m_S"] = side_p(c["p"], state["start_side"])
             c["P_T"], c["m_T"] = side_p(c["p"], state["target_side"])
             c["V"] = value(c["P_S"], c["P_T"], c["m_S"], c["m_T"], self.lam)
@@ -135,6 +142,9 @@ class Agent:
         self._anchor = identities[index]
         self._last_placement = obs.placements_used
         state["anchor"] = anchor
+        hints = self.kb.hints(obs) if self.kb.enabled else None
+        if hints is not None:
+            state["knowledge_base"] = hints.prompt()
         prompt = messages(state, self.generator)
         candidates = []
         calls = []
@@ -238,7 +248,8 @@ class Agent:
             trace.turn(generator=self.generator, n=obs.placements_used + 1, anchor=anchor,
                        candidates=candidates, selected=selected, error=error,
                        requested_pick=requested_pick, selection_reason=selection_reason,
-                       kb_hint=None,
+                       kb_hints=hints.prompt() if hints is not None else None,
+                       kb_hint=hints.kind_of(selected) if hints is not None and selected else None,
                        attempts=attempts,
                        regenerated=batch == 1,
                        llm={**usage, "calls": calls, "usage_complete": usage_complete,
