@@ -176,18 +176,33 @@ def test_generator_b_falls_back_to_first_survivor_if_its_pick_was_filtered(tmp_p
     assert len(model.requests) == 1
 
 
-def test_two_empty_batches_leave_an_incident_without_spending_a_placement(tmp_path):
-    model = RecordedModel({"candidates": [candidate("twenty")]}, {"candidates": [candidate("writing")]})
+def test_empty_batches_keep_regenerating_until_a_candidate_survives(tmp_path):
+    model = RecordedModel(*[{"candidates": [candidate("twenty")]}] * 3, "not json",
+                          {"candidates": [candidate("note", "twenty", "writing")]})
+    env = FakeEnvironment("twenty", "writing", {("note", "twenty"): 0.8, ("note", "writing"): 0.7})
+    path = tmp_path / "trace.jsonl"
+    with model.client() as client, TraceWriter(path, player="a", game=Game("practice")) as trace:
+        result = play_game(env, Game("practice"), Agent(client, generator="a"), trace)
+    assert result.status == "won" and result.placements_used == 1
+    turn = next(e for e in read_trace(path) if e["event"] == "turn")
+    assert turn["selected"] == "note" and turn["regenerated"] is True
+    assert [a["batch"] for a in turn["attempts"]] == [0, 1, 2, 3, 4]
+    assert turn["llm"]["cost_usd"] == pytest.approx(0.0001)
+    assert len(model.requests) == 5
+
+
+def test_five_empty_batches_leave_an_incident_without_spending_a_placement(tmp_path):
+    model = RecordedModel(*[{"candidates": [candidate("twenty")]}] * 5)
     env = FakeEnvironment("twenty", "writing", {})
     path = tmp_path / "trace.jsonl"
     with model.client() as client, TraceWriter(path, player="a", game=Game("practice")) as trace:
-        with pytest.raises(CandidateExhausted, match="two allowed batches"):
+        with pytest.raises(CandidateExhausted, match="5 allowed batches"):
             play_game(env, Game("practice"), Agent(client, generator="a"), trace)
     events = read_trace(path)
     assert [e["event"] for e in events] == ["game_start", "turn", "incident"]
-    assert events[1]["selected"] is None and events[1]["llm"]["cost_usd"] == 0.00004
+    assert events[1]["selected"] is None and events[1]["llm"]["cost_usd"] == pytest.approx(0.0001)
     assert events[-1]["placements_used"] == 0
-    assert len(model.requests) == 2
+    assert len(model.requests) == 5
 
 
 def test_startup_failure_records_an_incident_and_preserves_the_error(tmp_path):

@@ -19,6 +19,10 @@ from linxicon_agent.kb.store import KnowledgeBase
 from linxicon_agent.trace.trace import TraceWriter
 
 
+# Batches a turn may request while no Candidate survives (spec §5: never quit early).
+MAX_BATCHES = 5
+
+
 class CandidateExhausted(RuntimeError):
     """A turn needs an incident/resume; no legal Candidate was generated."""
 
@@ -158,8 +162,9 @@ class Agent:
         error = None
         usage_complete = True
         batch = 0
+        first_scored = None  # (c)/(J): the batch whose survivors were scored first
         try:
-            for batch in range(2):
+            for batch in range(MAX_BATCHES):
                 try:
                     completion = self.client.complete(prompt, output_schema(self.generator))
                 except OpenRouterError as exc:
@@ -177,6 +182,8 @@ class Agent:
                     output = _parse(completion.content, self.generator)
                 except (ValueError, TypeError) as exc:
                     attempt["error"] = str(exc)
+                    if first_scored is not None:
+                        break
                     prompt = messages(state, self.generator) + [{
                         "role": "user", "content": "Your output was unusable: " + str(exc)
                         + ". Return the requested JSON with different Candidates.",
@@ -210,17 +217,19 @@ class Agent:
                         if best["V"] >= self.tau:
                             selected, selection_reason = best["word"], "best_value"
                             return selected
-                    if batch == 1:
+                        if first_scored is None:
+                            first_scored = batch
+                    # Below τ regenerates once; batches with no survivor don't count toward that.
+                    if first_scored is not None and batch > first_scored:
                         break
-                    else:
-                        prompt = messages(state, self.generator) + [{
-                            "role": "user", "content": ("No Candidate reached the value threshold. " if survivors
-                                                        else "No Candidate survived. ")
-                            + "Propose different words. " + json.dumps([
-                                {"word": c["word"], "V": c["V"]} if c["filter_reason"] is None
-                                else {"word": c["word"], "filter_reason": c["filter_reason"]} for c in current]),
-                        }]
-                        continue
+                    prompt = messages(state, self.generator) + [{
+                        "role": "user", "content": ("No Candidate reached the value threshold. " if survivors
+                                                    else "No Candidate survived. ")
+                        + "Propose different words. " + json.dumps([
+                            {"word": c["word"], "V": c["V"]} if c["filter_reason"] is None
+                            else {"word": c["word"], "filter_reason": c["filter_reason"]} for c in current]),
+                    }]
+                    continue
                 if survivors:
                     pick = output.get("pick", "").strip().lower()
                     requested_pick = pick if self.generator == "b" else None
@@ -232,13 +241,13 @@ class Agent:
                     "role": "user", "content": "No Candidate survived. Propose different words. "
                     + json.dumps(current),
                 }]
-            # (c) and (J) never quit early: an unusable or weak regeneration still leaves the first batch.
+            # (c) and (J) never quit early: an unusable or weak regeneration still leaves the scored batch.
             scored = [c for c in candidates if "V" in c]
             if scored:
                 selected = max(scored, key=lambda c: c["V"])["word"]
                 selection_reason = "best_of_both"
                 return selected
-            raise CandidateExhausted("No Candidate survived the two allowed batches")
+            raise CandidateExhausted(f"No Candidate survived the {MAX_BATCHES} allowed batches")
         except Exception as exc:
             error = str(exc)
             raise
@@ -251,7 +260,7 @@ class Agent:
                        kb_hints=hints.prompt() if hints is not None else None,
                        kb_hint=hints.kind_of(selected) if hints is not None and selected else None,
                        attempts=attempts,
-                       regenerated=batch == 1,
+                       regenerated=batch >= 1,
                        llm={**usage, "calls": calls, "usage_complete": usage_complete,
                             "temperature": "model default"},
                        **({"jev": {"input_tokens": sum(c["input_tokens"] for c in jev_calls),
