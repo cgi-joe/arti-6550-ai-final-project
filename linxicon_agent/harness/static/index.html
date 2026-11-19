@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Linxicon · Game viewer</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <a class="brand" href="/" aria-label="Linxicon game viewer"><span class="brand-mark">L</span> linxicon <span class="brand-detail">/ game viewer</span></a>
+    <span class="local-label"><span class="dot"></span> Local recordings</span>
+  </header>
+  <div class="workspace">
+    <aside class="library" aria-label="Game library">
+      <div class="section-heading"><h1>Games</h1><button id="refresh" class="quiet">Refresh</button></div>
+      <p class="muted">A closer look at every Placement.</p>
+      <label for="search" class="sr-only">Search games</label>
+      <input id="search" type="search" placeholder="Search words or Players…">
+      <div class="filters">
+        <div class="player-filter"><label for="player-type">Player type</label><select id="player-type">
+          <option value="">All Player types</option>
+          <option value="human">Human</option>
+          <option value="a">(a) Single Candidate</option>
+          <option value="b">(b) Choose from Candidates</option>
+          <option value="c">(c) Self-scored</option>
+          <option value="J">(J) Jev-scored</option>
+          <option value="unknown">Unknown type</option>
+        </select></div>
+        <label>Game<select id="type"><option value="">All games</option><option value="daily">Daily</option><option value="practice">Practice</option><option value="dry-run">Dry runs</option></select></label>
+        <label>Result<select id="status"><option value="">All results</option><option value="won">Won</option><option value="lost">Lost</option><option value="in_progress">Unfinished</option></select></label>
+      </div>
+      <p id="library-status" class="muted small" role="status">Loading recordings…</p>
+      <div id="games" class="games"></div>
+      <p id="library-note" class="muted small"></p>
+    </aside>
+    <main>
+      <div id="message" class="message" role="status">Choose a recorded game to explore its Board.</div>
+      <article id="viewer" hidden>
+        <div class="game-heading">
+          <div><p id="game-meta" class="eyebrow"></p><h2><span id="start-word"></span><span class="pair-arrow"> → </span><span id="target-word"></span></h2><p id="game-path" class="muted small"></p></div>
+          <span id="game-result" class="badge"></span>
+        </div>
+        <div class="metrics">
+          <div><span class="metric-label">Placement</span><strong id="metric-placement"></strong></div>
+          <div><span class="metric-label">Budget left</span><strong id="metric-left"></strong></div>
+          <div><span class="metric-label">Board words</span><strong id="metric-words"></strong></div>
+          <div><span class="metric-label">Links</span><strong id="metric-links"></strong></div>
+        </div>
+        <section class="replay-controls" aria-label="Replay controls">
+          <div class="transport"><button id="first" aria-label="First Placement">|‹</button><button id="previous" aria-label="Previous Placement">‹</button><button id="play">Play</button><button id="next" aria-label="Next Placement">›</button><button id="last" aria-label="Last Placement">›|</button><label class="sr-only" for="step">Placement</label><input id="step" type="range" min="0" value="0"><output id="step-label" for="step"></output></div>
+          <div id="timeline" class="timeline" aria-label="Placement history"></div>
+        </section>
+        <div class="board-layout">
+          <section class="panel board-panel" aria-label="Board">
+            <div class="panel-heading"><h3>Board</h3><div class="export-actions"><button id="export-svg" class="quiet">Save SVG</button><button id="export-png" class="quiet">Save PNG</button></div></div>
+            <div class="legend"><span class="start">Start</span><span class="gradient-key">Link distance</span><span class="target">Target</span><span class="floating">Floating</span><span>Filled = endpoints or Chain · Dashed = evicted</span></div>
+            <svg id="board" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" role="img" aria-label="Recorded Board"></svg>
+            <p id="chain" class="chain"></p>
+          </section>
+          <section class="panel inspector" aria-label="Placement details">
+            <p class="eyebrow" id="placement-number"></p><h3 id="placement-word"></h3><p id="placement-outcome" class="muted"></p>
+            <div id="anchor" class="anchor"></div>
+            <h4>Pair Scores</h4><p id="scores-empty" class="muted small"></p><div id="scores" class="scores"></div>
+            <div id="evictions" class="small"></div>
+          </section>
+        </div>
+        <section class="panel candidate-panel">
+          <div class="panel-heading"><h3>Candidates</h3><span id="selection" class="muted small"></span></div>
+          <p id="candidates-empty" class="muted"></p>
+          <div class="table-scroll"><table id="candidates"><thead><tr><th>Word</th><th>Intended Links</th><th>P(Start)</th><th>P(Target)</th><th>Value</th><th>Batch</th><th>Decision</th></tr></thead><tbody></tbody></table></div>
+          <details id="turn-details"><summary>Recorded turn details</summary><pre id="turn-json"></pre></details>
+        </section>
+        <section id="incidents-panel" class="panel" hidden><h3>Incidents and unfinished turns</h3><p class="muted small">Recorded at this step, or after the last Placement.</p><pre id="incidents-json"></pre></section>
+      </article>
+    </main>
+  </div>
+</body>
+</html>

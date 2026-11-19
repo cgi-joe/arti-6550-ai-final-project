@@ -18,6 +18,7 @@ run-trial = "linxicon_agent.runner.run_trial:main"
 run-train = "linxicon_agent.runner.run_train:main"
 record-pairs = "linxicon_agent.runner.pair_sets:main"
 fit-calibration = "linxicon_agent.jev.fit:main"
+browse-games = "linxicon_agent.harness.server:main"
 
 [dependency-groups]
 dev = [

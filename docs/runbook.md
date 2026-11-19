@@ -48,6 +48,38 @@ uv run relay --practice      # a Practice Game, e.g. to warm up (never counts)
 - If the site errors or our Board disagrees with the game (`RulesMismatch`), the relay writes an `incident` line to the Trace, prints the Game directory and exits. Run it again to resume. If it fails again, stop and investigate: don't start a fresh cookie, because that would be a second attempt at the Daily.
 - A finished Game (Trace has `game_end`) is refused: one attempt per Player per Daily.
 
+## Browse and replay recorded Games
+
+From the repo root, start the local viewer:
+
+```bash
+uv run browse-games
+```
+
+Open **http://127.0.0.1:8765**. Use `--port 8766` to choose another port or
+`--runs /path/to/runs` to read another run directory. Stop the server with Ctrl-C.
+
+- Search by Player or either word, or filter by Player type, game type, and result.
+  Player types are Human and agent generators (a), (b), (c), and (J), as recorded
+  in the Trace or run manifest. Missing metadata appears as **Unknown type**. Trial Agents,
+  audits, and dry runs are labeled in the library.
+- Select a Game to see its latest recorded Board. Use the slider, Placement
+  buttons, or **Play** to replay it from the start. The Board shows Sides, floating
+  words, the Chain, and Links evicted at the selected Placement as dashed lines.
+- Inspect Pair Scores, the turn's Anchor Pair, Candidates, and the recorded
+  selection reason. Expand **Recorded turn details** for Jev scores, usage, and
+  other fields saved by that agent. Human games have no Candidate records.
+- Use **Save SVG** or **Save PNG** to download the Board at the selected Placement.
+- Click **Refresh** to discover new Games or reload a Trace still being written.
+  An unfinished Trace does not imply its Player is currently running. Incidents
+  and turns without a Placement appear at the end of its replay.
+
+The viewer reads local Traces only. It makes no game or model requests and changes
+no run files. Daily agent results remain hidden, including through the API, until
+that Daily's `human_done` marker exists. Use the existing `run-daily --human-done`
+routine after the human plays. Browser play and operator controls are not included
+in this first viewer slice.
+
 ## Run the agents on the Daily (`run-daily`)
 
 The daily routine: record the pair after 00:00 UTC, the human plays on the relay, then `run-daily` plays every agent Player in `config/roster.toml` in parallel. The agents may also go first. Their results then stay hidden until you mark the day with `--human-done`, so the human plays blind.
