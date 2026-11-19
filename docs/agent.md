@@ -173,13 +173,18 @@ tagged with its Game id, Game type and day:
 | Practice-frozen | `KnowledgeBase.open(checkpoint, before=day)` on Warm-up Checkpoint 25: read-only, and a write raises `PermissionError` |
 | Practice + Daily | `KnowledgeBase.fork(checkpoint, path, before=day)`: a copy of Checkpoint 25, never over an existing file |
 
+In the Roster config these are `kb = "practice-frozen"` and `kb = "practice-daily"`; `players.open_kb` finds the
+Player's generator's Checkpoint 25 in `runs/practice-train/<generator>/checkpoints/25.jsonl`, which `run-train`
+writes.
+
 `before=day` hides Daily lines dated that day or later, including ones the same
 object writes, so a Daily on day d sees the KB as it stood after day d−1. Practice
 lines, such as a Warm-up Checkpoint's, are always read, even if the Checkpoint was
 finished that same day. Practice runs open the KB with no `before`, so each game sees the
 writes of the games before it. `record_game(trace_events, game_id=, day=)`
 writes a Game from its Trace. It raises without a `game_end`, so an unfinished or
-crashed Game writes nothing. Recording a Game id a second time adds nothing. The
+crashed Game writes nothing. A Game stopped by `CandidateExhausted` counts as completed
+(unsolved, spec §7) and is written. Recording a Game id a second time adds nothing. The
 runner calls it after `play_game` returns. The Agent never writes.
 
 Lookups: `pair_score(a, b)`, `known_partners(word, n)` (score ≥ 0.3995, strongest

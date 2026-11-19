@@ -19,6 +19,7 @@ from typing import Any
 from linxicon_agent.agent.prompts import board_state
 from linxicon_agent.env.environment import Observation
 from linxicon_agent.env.rules import LINK_THRESHOLD
+from linxicon_agent.trace.trace import stopped
 
 PARTNERS = 5  # per queried word
 RECENT = 8  # most recently Linked Side words queried for partners
@@ -142,12 +143,13 @@ class KnowledgeBase:
         return word in self._invalid
 
     def record_game(self, events: list[dict[str, Any]], *, game_id: str, day: date) -> None:
-        """Add a completed Game's Pair Scores and invalid words, from its Trace.
-        A Game already recorded adds nothing; with the KB off, nothing is written."""
+        """Add a completed Game's Pair Scores and invalid words, from its Trace. A Game stopped by
+        `CandidateExhausted` counts as completed (unsolved). A Game already recorded adds nothing;
+        with the KB off, nothing is written."""
         if not self.enabled:
             return
-        if not any(e["event"] == "game_end" for e in events):
-            raise ValueError("Only a completed Game (with game_end) writes to the Knowledge Base")
+        if not (any(e["event"] == "game_end" for e in events) or stopped(events)):
+            raise ValueError("Only a completed Game (with game_end, or stopped) writes to the Knowledge Base")
         if not self.writable:
             raise PermissionError(f"{self.path} is open read-only")
         if self.has_game(game_id):

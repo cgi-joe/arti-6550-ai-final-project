@@ -150,3 +150,76 @@ def test_agent_results_stay_hidden_until_the_human_is_done(tmp_path, capsys):
 
     assert run(tmp_path, ScriptedModel(["note", "write"])) == 0  # the day stays unlocked
     assert "a: won in 2 Placements" in capsys.readouterr().out
+
+
+PRACTICE_KB_PLAYERS = """
+[players.a]
+generator = "a"
+
+[players.c-practice]
+generator = "c"
+kb = "practice-frozen"
+
+[players.c-practice-daily]
+generator = "c"
+kb = "practice-daily"
+"""
+
+
+def run_practice_kb(tmp_path, model, *args):
+    config = write_config(tmp_path, players=())
+    config.write_text(config.read_text() + PRACTICE_KB_PLAYERS)
+    return run(tmp_path, model, *args, config=config)
+
+
+def test_practice_kb_players_wait_for_warm_up_checkpoint_25(tmp_path, capsys):
+    from tests.test_run_trial import ScriptedModel as CandidateModel  # (c) asks for p_start/p_target
+
+    assert run_practice_kb(tmp_path, CandidateModel(["note", "write"])) == 0
+
+    assert sorted(traces(tmp_path)) == ["a"]
+    out = capsys.readouterr().out
+    assert "c-practice, c-practice-daily: waiting for Warm-up Checkpoint 25" in out
+    assert "1/1 Players finished" in out
+
+
+def test_with_checkpoint_25_practice_frozen_reads_it_and_practice_daily_forks_it(tmp_path):
+    from tests.test_run_trial import ScriptedModel as CandidateModel
+
+    checkpoint = tmp_path / "runs" / "practice-train" / "c" / "checkpoints" / "25.jsonl"
+    checkpoint.parent.mkdir(parents=True)
+    lines = [{"kind": "game"}, {"kind": "pair", "a": "note", "b": "twenty", "score": 0.6, "linked": True}]
+    checkpoint.write_text("".join(json.dumps({**x, "game": "practice-train/c/001", "type": "practice",
+                                              "day": "2026-11-19"}) + "\n" for x in lines))
+    frozen = checkpoint.read_text()
+    model = CandidateModel(["note", "write"])
+
+    assert run_practice_kb(tmp_path, model) == 0
+
+    assert sorted(traces(tmp_path)) == ["a", "c-practice", "c-practice-daily"]
+    hints = [s["knowledge_base"]["known_partners"] for s in model.states if "knowledge_base" in s]
+    assert hints.count({"twenty": ["note"]}) == 2  # each Practice-KB Player's first turn
+    assert checkpoint.read_text() == frozen  # frozen: never written
+    [kb_dir] = (tmp_path / "runs" / "dry-run").glob("*/kb")
+    assert sorted(p.name for p in kb_dir.iterdir()) == ["c-practice-daily.jsonl"]
+    forked = (kb_dir / "c-practice-daily.jsonl").read_text()
+    assert forked.startswith(frozen) and len(forked.splitlines()) > len(lines)
+
+
+def test_a_daily_stopped_by_candidate_exhausted_is_finished_unsolved_and_never_resumed(tmp_path, capsys):
+    from tests.test_run_trial import ScriptedModel as CandidateModel  # out of words: only Board words
+
+    config = write_config(tmp_path, players=())
+    config.write_text(config.read_text() + '\n[players.a]\ngenerator = "a"\nkb = "daily-learned"\n')
+    assert run(tmp_path, CandidateModel([]), config=config) == 0
+
+    out, err = capsys.readouterr()
+    assert "1/1 Players finished" in out and "Candidate" not in out + err  # still hidden
+    assert traces(tmp_path)["a"][-1]["error_type"] == "CandidateExhausted"
+    [kb] = (tmp_path / "runs" / "dry-run").glob("*/kb/a.jsonl")
+    assert [json.loads(x)["kind"] for x in kb.read_text().splitlines()] == ["game"]  # written, like a lost Game
+
+    model = CandidateModel(["note", "write"])
+    assert run(tmp_path, model, "--human-done", config=config) == 0
+    assert model.calls == 0  # never resumed: that would be a second attempt
+    assert "a: stopped (CandidateExhausted) in 0 Placements" in capsys.readouterr().out

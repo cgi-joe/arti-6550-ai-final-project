@@ -21,7 +21,8 @@ def twenty_writing(budget):
 
 class ScriptedModel:
     """A stand-in for OpenRouter: proposes the first scripted word not yet on the Board or Refused,
-    padded with a Board word (filtered out) for the generators that propose 10."""
+    padded with a Board word (filtered out) for the generators that propose 10. Out of words, it
+    proposes only Board words, so the turn ends in CandidateExhausted."""
 
     def __init__(self, words, cost=0.001):
         self.words, self.cost = words, cost
@@ -33,7 +34,7 @@ class ScriptedModel:
         body = json.loads(request.content)
         state = json.loads(body["messages"][1]["content"].split("\n")[0])  # a regeneration appends feedback
         self.states.append(state)
-        word = next(w for w in self.words if w not in state["dont_repeat"])
+        word = next((w for w in self.words if w not in state["dont_repeat"]), state["dont_repeat"][0])
         props = body["response_format"]["json_schema"]["schema"]["properties"]
         extra = {"p_start": 0.9, "p_target": 0.9} if "p_start" in props["candidates"]["items"]["properties"] else {}
         output = {"candidates": [{"word": word, "intended_links": [], **extra}]
@@ -269,10 +270,6 @@ def test_trials_have_their_own_spend_cap_counting_only_trial_spend(lab):
     assert last["event"] == "incident" and "spend cap" in last["error"]
 
 
-def test_practice_train_pairs_wait_for_the_recorded_set(lab, capsys):
-    assert "Practice-train Set is not recorded yet" in refused(lab, capsys, "--games", "practice-train:1..5")
-
-
 def pair_set(lab, name, pairs):
     """A recorded pair set in the lab's runs directory (the Fake ignores its cookies)."""
     root = lab / "runs" / "pairs" / name
@@ -295,13 +292,31 @@ def test_a_trial_replays_each_pair_of_a_set_repeat_times(lab):
         (["weapon", "desire"], "pilot-repeat", 2, 1), (["weapon", "desire"], "pilot-repeat", 2, 2)]
 
 
+def test_a_trial_plays_practice_train_pairs_i_to_j(lab):
+    pair_set(lab, "practice-train", [("weapon", "desire"), ("twenty", "writing"), ("twenty", "writing"),
+                                     ("weapon", "desire")])
+    assert run(lab, "--player", str(lab / "b-trial.toml"), "--games", "practice-train:2..3") == 0
+
+    [run_dir] = trial_runs(lab, "b-trial")
+    starts = [read_trace(p)[0] for p in sorted(run_dir.glob("*/trace.jsonl"))]
+    assert [(s["game"]["pair"], s["pair_set"], s["pair_n"]) for s in starts] == [
+        (["twenty", "writing"], "practice-train", 2), (["twenty", "writing"], "practice-train", 3)]
+
+
 @pytest.mark.parametrize("games, message", [
     ("set:nothing-here", "no pair set 'nothing-here'"),
+    ("practice-train:1..5", "no pair set 'practice-train'"),
     ("set:practice-eval", "Practice-eval is held out"),
     ("set:practice-train", "practice-train:i..j"),
 ])
 def test_set_games_are_refused_for_a_missing_or_held_out_set(lab, capsys, games, message):
     assert message in refused(lab, capsys, "--games", games)
+
+
+@pytest.mark.parametrize("games", ["practice-train:3..2", "practice-train:0..2", "practice-train:2..3"])
+def test_practice_train_pairs_out_of_range_are_refused(lab, capsys, games):
+    pair_set(lab, "practice-train", [("weapon", "desire"), ("twenty", "writing")])
+    assert "pairs i to j of the Practice-train Set, 1..2" in refused(lab, capsys, "--games", games)
 
 
 @pytest.mark.parametrize("games", [["--games", "practice:2"], ["--allow-daily", "--purpose", "variance on the Daily"]])
