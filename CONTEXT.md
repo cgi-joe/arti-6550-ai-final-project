@@ -32,6 +32,10 @@ _Avoid_: Test set (unqualified: Daily Games are also a test set)
 A frozen copy of an agent's Knowledge Base taken after its first n Practice-train Set games.
 _Avoid_: Snapshot (unqualified), epoch
 
+**Practice-eval Player**:
+A Player that plays the Practice-eval Set: one of the KB-off ladder ((a), (b), (c)-off, (J)-off) or a Checkpoint Player, (c) or (J) reading one Warm-up Checkpoint and learning nothing as it plays (`c-cp25`, `J-cp100`).
+_Avoid_: Eval agent, test Player
+
 **Trace**:
 The complete record of one Player's Game, from which its Board at any Placement, its metrics, and its Knowledge Base writes can all be recovered.
 _Avoid_: Log (unqualified), transcript
