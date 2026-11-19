@@ -24,22 +24,19 @@ import shutil
 import sys
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import httpx
 
-from linxicon_agent.adapter.client import LinxiconClient
-from linxicon_agent.agent.loop import CandidateExhausted, play_game
-from linxicon_agent.env.environment import Environment, Game, LinxiconEnvironment
+from linxicon_agent.env.environment import Environment
 from linxicon_agent.kb.store import KnowledgeBase
 from linxicon_agent.runner import pair_sets, players
 from linxicon_agent.runner.rate_limit import RateLimiter
 from linxicon_agent.runner.run_daily import DEFAULT_CONFIG, DEFAULT_RUNS, Config
 from linxicon_agent.runner.spend import SpendGuard
-from linxicon_agent.trace.trace import TraceWriter, read_trace, stopped, write_manifest
+from linxicon_agent.trace.trace import read_trace, write_manifest
 
 TRAIN_SET = "practice-train"
 CHECKPOINTS = (5, 10, 20, 25, 50, 75, 100)
@@ -63,10 +60,6 @@ def _freeze(source: Path, to: Path) -> None:
     tmp = to.with_name(f".{to.name}.tmp")
     shutil.copyfile(source, tmp)
     tmp.rename(to)
-
-
-def _finished(events: list[dict[str, Any]]) -> bool:
-    return any(e["event"] == "game_end" for e in events) or stopped(events)
 
 
 def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTransport | None = None,
@@ -104,27 +97,11 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
         with players.agent(settings[generator], model=config.model, guard=guard, tags=tags, kb=kb,
                            openrouter_transport=openrouter_transport, jev_transport=jev_transport) as agent:
             for pair in pairs[:args.to]:
-                game_dir, game = train_dir / f"{pair.n:03d}", Game("practice", pair=(pair.tl, pair.br))
-                trace_path = game_dir / "trace.jsonl"
-                if not (trace_path.exists() and _finished(read_trace(trace_path))):
-                    if trace_path.exists():
-                        stopped = len(list(game_dir.glob("trace.stopped-*.jsonl"))) + 1
-                        trace_path.rename(game_dir / f"trace.stopped-{stopped}.jsonl")
-                    with ExitStack() as stack:
-                        stack.enter_context(pair_sets.hold(pair))
-                        trace = stack.enter_context(TraceWriter(trace_path, player=name, game=game,
-                                                                pair_set=TRAIN_SET, pair_n=pair.n))
-                        if environment:
-                            env = environment((pair.tl, pair.br), BUDGET)
-                        else:
-                            client = stack.enter_context(LinxiconClient(pair.jar, throttle=limiter.wait))
-                            env = LinxiconEnvironment(client, budget=BUDGET)
-                        try:
-                            play_game(env, game, agent, trace)
-                        except CandidateExhausted:
-                            print(f"{name}: pair {pair.n} stopped (CandidateExhausted): unsolved")
+                game_dir = train_dir / f"{pair.n:03d}"
+                pair_sets.play(pair, game_dir, player=name, agent=agent, pair_set=TRAIN_SET, budget=BUDGET,
+                               throttle=limiter.wait, environment=environment)
                 # Also after a finished Game, in case the last run stopped before its KB write or Checkpoint.
-                kb.record_game(read_trace(trace_path), game_id=f"{TRAIN_SET}/{generator}/{pair.n:03d}",
+                kb.record_game(read_trace(game_dir / "trace.jsonl"), game_id=f"{TRAIN_SET}/{generator}/{pair.n:03d}",
                                day=datetime.now(UTC).date())
                 path = players.checkpoint_path(args.runs, generator, pair.n)
                 if pair.n in CHECKPOINTS and not path.exists():

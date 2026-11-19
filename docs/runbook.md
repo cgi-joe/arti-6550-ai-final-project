@@ -168,6 +168,22 @@ uv run run-train --to 100                          # later (S9): continues from 
 - **Stopped Games:** a Game stopped by `CandidateExhausted` (no Candidate survived 10 batches) counts as played and unsolved, as in the report (spec §7). The trainer prints `pair N stopped (CandidateExhausted): unsolved`, writes the Game to its KB and goes on to the next pair. It is never played again.
 - **Stops and resuming:** for anything else (site error, `RulesMismatch`, OpenRouter or Jev error, spend cap), a trainer stops at that Game and the run exits non-zero; the other trainer goes on. Run the same command again to continue from the first unfinished pair. An unfinished Game is played again from a fresh retry of its pair. Its old Trace is kept as `trace.stopped-<k>.jsonl` and it wrote nothing to the KB.
 
+### Practice-eval (`run-eval`)
+
+The Practice-eval Set (20 pairs) is the held-out yardstick: the KB-off ladder and every Warm-up Checkpoint play it, so the report can draw the generator ladder and the warm-up curve on the same pairs.
+
+```bash
+uv run run-eval                       # every Practice-eval Player whose Checkpoint exists
+uv run run-eval --players a,b,c-cp25  # only these
+```
+
+- **Players (18):** the KB-off ladder `a`, `b`, `c-off`, `J-off` with their Roster settings, and one **Checkpoint Player** per Warm-up Checkpoint and generator, `c-cp5` … `c-cp100` and `J-cp5` … `J-cp100`. A Checkpoint Player plays with its trainer's settings (`run-train`'s) and a read-only view of `runs/practice-train/<g>/checkpoints/<n>.jsonl`, so it learns nothing as it plays.
+- A Checkpoint Player whose Checkpoint doesn't exist yet prints `waiting for Warm-up Checkpoint n` and is skipped; run again once `run-train` has frozen it. The Checkpoint 5–25 Players and the ladder can play before training reaches 100.
+- Each Player lives in `runs/practice-eval/<player>/`: `manifest.json` (settings, `kb = "none"` or `"checkpoint:<n>"`) and one directory per pair (`01/trace.jsonl`, …). All Players play the pairs in order, each on the pair's cookie under its lock, so they take turns on each pair (`waiting for pair NN` is normal).
+- **Spend** counts against the Roster's `cap_usd`. Ledger lines have `run: practice-eval` and the Player's name. Don't run `run-eval` while `run-daily` or `run-train` runs: the processes don't share a rate limit.
+- **Stops and resuming** work as in `run-train`: a Game stopped by `CandidateExhausted` is played and unsolved, never replayed; any other stop leaves that Player's Game unfinished, the run exits non-zero, and running again replays it from a fresh retry (old Trace kept as `trace.stopped-<k>.jsonl`).
+- **Closing:** when every Player has finished every pair, the run writes `runs/practice-eval/closed` (time, Players, pair count) and prints `the Practice-eval Set is closed`. From then on `run-eval` refuses to play, and `run-trial --audit-eval` may. Until then each run prints which Players are unfinished. Never write or delete the marker by hand.
+
 ### Audits
 
 Two flags let a trial touch what is otherwise off limits, for bug reproduction or overfitting checks. Both need `--purpose "<why>"`. An audit run is tagged `audit: true` (manifest and Traces; analysis leaves it out by default) and adds a row to the **audit register** `runs/audits.md` (date, run directory, flag, settings and KB, purpose) before it plays. The report lists every audit.
@@ -177,7 +193,7 @@ uv run run-trial --player trials/J-tau02.toml --allow-daily --purpose "reproduce
 ```
 
 - `--allow-daily` plays today's Daily (instead of `--games`) on the trial's own fresh cookie, **only after every Roster Player in `config/roster.toml` has finished it and `--human-done` has been set**; otherwise it is refused.
-- `--audit-eval` would let a trial play Practice-eval pairs, but **only once the Practice-eval Set is closed** (`runs/practice-eval/closed`, written once every Roster Practice-eval run has completed). Before that it is refused. Playing the pairs lands with the Practice-eval Set (S9).
+- `--audit-eval` lets a trial play Practice-eval pairs (`--games practice-eval:i..j` or `set:practice-eval [--repeat K]`), on the Set's own cookies, but **only once the Practice-eval Set is closed** (`runs/practice-eval/closed`, written by `run-eval`). Before that it is refused, and with `--audit-eval` any other `--games` is refused.
 
 ## Reading the ledger
 

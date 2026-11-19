@@ -10,6 +10,7 @@ fresh pairs, say), either way round, is redrawn.
 
 Every Player plays pair n on that pair's cookie, so two runs can't play the
 same pair at once: a Game holds the pair's lock while it plays (`hold`).
+`play` is how a Roster run (run-train, run-eval) plays a pair once per Player.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ import re
 import shutil
 import sys
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -31,9 +32,10 @@ import httpx
 
 from linxicon_agent.adapter.client import LinxiconClient, LinxiconError
 from linxicon_agent.adapter.seroval import SerovalError
-from linxicon_agent.env.environment import Game, LinxiconEnvironment
+from linxicon_agent.agent.loop import Agent, CandidateExhausted, play_game
+from linxicon_agent.env.environment import Environment, Game, LinxiconEnvironment
 from linxicon_agent.runner.run_daily import DEFAULT_RUNS
-from linxicon_agent.trace.trace import read_trace
+from linxicon_agent.trace.trace import TraceWriter, read_trace, stopped
 
 MAX_DRAWS = 5  # fresh cookies tried per pair before giving up on a pair no set has
 
@@ -110,6 +112,41 @@ def hold(pair: SetPair) -> Iterator[None]:
             print(f"waiting for pair {pair.n:02d} ({pair.tl}/{pair.br}): another run is playing it", file=sys.stderr)
             fcntl.flock(f, fcntl.LOCK_EX)
         yield  # the lock goes with the file
+
+
+def finished(trace_path: Path) -> bool:
+    """Whether a Game is over: ended, or stopped by `CandidateExhausted` (played and unsolved, spec §7)."""
+    if not trace_path.exists():
+        return False
+    events = read_trace(trace_path)
+    return any(e["event"] == "game_end" for e in events) or stopped(events)
+
+
+def play(pair: SetPair, game_dir: Path, *, player: str, agent: Agent, pair_set: str, budget: int,
+         throttle: Callable[[], None], environment: Callable[[tuple[str, str], int], Environment] | None = None,
+         ) -> None:
+    """`player`'s Game on `pair`, in `game_dir/trace.jsonl`, unless it is already finished. An unfinished
+    Game is played again from a fresh retry of the pair; its Trace is kept as `trace.stopped-<k>.jsonl`.
+    `environment` (tests): play it instead of linxicon.com, given the pair and the Placement Budget."""
+    trace_path, game = game_dir / "trace.jsonl", Game("practice", pair=(pair.tl, pair.br))
+    if finished(trace_path):
+        return
+    if trace_path.exists():
+        k = len(list(game_dir.glob("trace.stopped-*.jsonl"))) + 1
+        trace_path.rename(game_dir / f"trace.stopped-{k}.jsonl")
+    with ExitStack() as stack:
+        stack.enter_context(hold(pair))
+        trace = stack.enter_context(TraceWriter(trace_path, player=player, game=game,
+                                                pair_set=pair_set, pair_n=pair.n))
+        if environment:
+            env = environment((pair.tl, pair.br), budget)
+        else:
+            env = LinxiconEnvironment(stack.enter_context(LinxiconClient(pair.jar, throttle=throttle)),
+                                      budget=budget)
+        try:
+            play_game(env, game, agent, trace)
+        except CandidateExhausted:
+            print(f"{player}: pair {pair.n} stopped (CandidateExhausted): unsolved")
 
 
 def main(argv: list[str] | None = None) -> int:

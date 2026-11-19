@@ -43,7 +43,7 @@ Private per agent. Stores Pair Scores (all observed, with per-game `linked` flag
 - **Roster** (11 Players on each Daily Game): (a), (b), (c) × 4 KB conditions, (J) × 4 KB conditions, human.
 - **Placement Budget** 48. Statuses `won` / `budget-lost` / `game-cap-lost`.
 - **Practice-train Set** 100 pairs played by (c) and (J) with KB on (`run-train`, on the Roster's spend cap); **Warm-up Checkpoints** at 5, 10, 20, 25, 50, 75, 100. Daily Practice-frozen uses **Checkpoint 25**; Practice + Daily starts from a copy. All recorded pair sets are disjoint (Pilot pairs included).
-- **Practice-eval Set** 20 pairs: KB-off ladder ((a), (b), (c)-off, (J)-off) and every Checkpoint × {(c), (J)} frozen. No human on Practice Games.
+- **Practice-eval Set** 20 pairs: KB-off ladder ((a), (b), (c)-off, (J)-off) and every Checkpoint × {(c), (J)} frozen (`run-eval`, on the Roster's spend cap; it writes the closed marker once all 18 Players have finished). No human on Practice Games.
 - Shared Practice pairs via same-cookie retry; if the smoke test fails, fresh unpaired pairs and unpaired statistics.
 - **Pilot**: 5 Practice Games (outside both sets) with (c)-off and (J)-off; may only adjust budget, τ or set sizes. No λ/τ grid search. Plus a **repeat check**: (a) and (b) each play the same 3 Practice pairs 5 times (same-cookie retry), so the report can give within-pair variance, i.e. how much of the spread is the model's sampling rather than pair difficulty.
 - **Daily ops**: record pair after 00:00 UTC → human plays → `run-daily` runs the 10 agents in parallel behind a global ~2–3 req/s limit; agents may run first but stay silent until `--human-done`. A missed day is missing for everyone.

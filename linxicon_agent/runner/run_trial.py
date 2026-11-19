@@ -6,6 +6,9 @@ to start from that Player's settings. Its Knowledge Base comes from `--kb`:
 `none`, `ro:<path>` (read-only) or `fork:<path>` (a copy in the run directory,
 written after each completed Game). Roster KB files are never opened writable.
 
+Practice-eval pairs are refused: the Set is the held-out yardstick. Once
+run-eval has closed it, `--audit-eval` may play them, as an audit.
+
 Each run goes in `runs/trials/<name>/<UTC timestamp>/`: `manifest.json`,
 `kb.jsonl` for a fork, and one directory per Game (`trace.jsonl`, and
 `jar.json` unless the Game plays on a pair set's cookie, see `pair_sets`).
@@ -33,10 +36,10 @@ from linxicon_agent.agent.loop import play_game
 from linxicon_agent.env.environment import Environment, Game, LinxiconEnvironment
 from linxicon_agent.runner import pair_sets, players, record_daily
 from linxicon_agent.runner.run_daily import DEFAULT_CONFIG, DEFAULT_RUNS, Config
+from linxicon_agent.runner.run_eval import CLOSED
 from linxicon_agent.runner.spend import SpendGuard
 from linxicon_agent.trace.trace import TraceWriter, read_trace, write_manifest
 
-PRACTICE_EVAL_CLOSED = Path("practice-eval") / "closed"  # under the runs directory
 REGISTER_HEAD = """# Audit register
 
 Trial runs played under an audit flag (spec §8). Analysis excludes them by default; the report lists every one.
@@ -50,19 +53,24 @@ PRACTICE_EVAL_REFUSED = ("Practice-eval is held out: it is the yardstick, and it
                          "shared cookie")
 
 
-def _games(spec: str, runs: Path, repeat: int) -> list[tuple[Game, pair_sets.SetPair | None, dict[str, Any]]]:
-    """Each Game to play, the set pair whose cookie it plays on (if any), and its Trace tags."""
+def _games(spec: str, runs: Path, repeat: int, *,
+           audit_eval: bool = False) -> list[tuple[Game, pair_sets.SetPair | None, dict[str, Any]]]:
+    """Each Game to play, the set pair whose cookie it plays on (if any), and its Trace tags.
+    `audit_eval`: Practice-eval pairs may play (the caller has checked that the Set is closed)."""
     kind, _, arg = spec.partition(":")
+    on_eval = kind == "practice-eval" or spec == "set:practice-eval"
+    if on_eval and not audit_eval:
+        raise ValueError(PRACTICE_EVAL_REFUSED)
+    if audit_eval and not on_eval:
+        raise ValueError("--audit-eval plays Practice-eval pairs: --games practice-eval:i..j or set:practice-eval")
     if kind == "practice" and arg.isdigit() and int(arg) > 0:
         return [(Game("practice"), None, {})] * int(arg)
-    if kind == "practice-train" and (m := re.fullmatch(r"(\d+)\.\.(\d+)", arg)):
-        train, (i, j) = pair_sets.load(runs, "practice-train"), (int(m[1]), int(m[2]))
-        if not 1 <= i <= j <= len(train):
-            raise ValueError(f"practice-train:i..j plays pairs i to j of the Practice-train Set, 1..{len(train)}")
-        return [(Game("practice", pair=(p.tl, p.br)), p, {"pair_set": "practice-train", "pair_n": p.n})
-                for p in train[i - 1:j]]
-    if kind == "practice-eval" or spec == "set:practice-eval":
-        raise ValueError(PRACTICE_EVAL_REFUSED)
+    if kind in ("practice-train", "practice-eval") and (m := re.fullmatch(r"(\d+)\.\.(\d+)", arg)):
+        pairs, (i, j) = pair_sets.load(runs, kind), (int(m[1]), int(m[2]))
+        if not 1 <= i <= j <= len(pairs):
+            raise ValueError(f"{kind}:i..j plays pairs i to j of the {kind.capitalize()} Set, 1..{len(pairs)}")
+        return [(Game("practice", pair=(p.tl, p.br)), p, {"pair_set": kind, "pair_n": p.n})
+                for p in pairs[i - 1:j]]
     if spec == "set:practice-train":
         raise ValueError("the Practice-train Set plays through --games practice-train:i..j")
     if kind == "set" and arg:
@@ -119,7 +127,8 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
     """`environment` (tests): play it instead of linxicon.com, given the Placement Budget."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--player", type=Path, required=True, help="the Trial Agent's TOML")
-    parser.add_argument("--games", help="practice:N, practice-train:i..j or set:<name>")
+    parser.add_argument("--games", help="practice:N, practice-train:i..j or set:<name> "
+                                        "(with --audit-eval: practice-eval:i..j or set:practice-eval)")
     parser.add_argument("--repeat", type=int, default=1, help="with set:<name>, play each pair this many times")
     parser.add_argument("--kb", default="none",
                         help="none | ro:<path>[@YYYY-MM-DD] | fork:<path>[@YYYY-MM-DD] (default: none)")
@@ -144,11 +153,9 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
     now = datetime.now(UTC)
     try:
         if args.audit_eval:
-            if not (args.runs / PRACTICE_EVAL_CLOSED).exists():
-                raise ValueError(f"--audit-eval: the Practice-eval Set is not closed (no {PRACTICE_EVAL_CLOSED} "
-                                 "under the runs directory; it is written once every Roster Practice-eval run "
-                                 "has completed)")
-            raise ValueError("--audit-eval: playing Practice-eval pairs lands with the Practice-eval Set (S9)")
+            if not (args.runs / CLOSED).exists():
+                raise ValueError(f"--audit-eval: the Practice-eval Set is not closed (no {CLOSED} under the runs "
+                                 "directory; run-eval writes it once every Practice-eval Player has finished)")
         if args.allow_daily:
             try:
                 pair = daily_pair()
@@ -163,7 +170,8 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
             games = [(Game("daily"), None, {})]
             day, flag = date.fromisoformat(pair.date), f"--allow-daily (Daily #{pair.game_id})"
         else:
-            games, day, flag = _games(args.games, args.runs, args.repeat), now.date(), None
+            games, day = _games(args.games, args.runs, args.repeat, audit_eval=args.audit_eval), now.date()
+            flag = f"--audit-eval ({args.games})" if args.audit_eval else None
         name, settings = _player(args.player, config)
         if args.kb.partition(":")[0] not in ("none", "ro", "fork"):
             raise ValueError(f"--kb must be none, ro:<path> or fork:<path>, not {args.kb!r}")
@@ -174,7 +182,7 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
     except ValueError as e:
         parser.error(str(e))
 
-    audit = args.allow_daily
+    audit = args.allow_daily or args.audit_eval
     write_manifest(run_dir, player=name, trial=True, audit=audit, games=args.games or "daily", repeat=args.repeat,
                    kb=args.kb, budget=args.budget, purpose=args.purpose, **players.manifest_fields(settings))
     if audit:
