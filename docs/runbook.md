@@ -68,7 +68,7 @@ uv run run-daily --human-done           # after the human's game: show the agent
 ### Incidents and resuming
 
 - When a Player stops (site error, `RulesMismatch`, OpenRouter error, spend cap), its Trace gets an `incident` line, and the other Players carry on. The run prints which Players stopped and exits non-zero.
-- Run `uv run run-daily` again the same day. Players whose Trace has `game_end` are skipped. Unfinished ones resume from their jar and Trace, as with the relay. Never delete a Player's `jar.json` to start over: that would be a second attempt at the Daily.
+- Run `uv run run-daily` again the same day. Players whose Trace has `game_end` are skipped, and so are Players stopped by `CandidateExhausted` (no Candidate survived 10 batches). That stop is an outcome, not an incident: the Game is finished and unsolved (spec §7), it is written to the Player's KB, and it stays hidden until `--human-done`, which prints `stopped (CandidateExhausted)`. Resuming it would be a second attempt at the Daily. Unfinished ones resume from their jar and Trace, as with the relay. Never delete a Player's `jar.json` to start over: that would be a second attempt at the Daily.
 - An OpenRouter error that says "reconcile billing before resume" means a call may have been charged without reaching the ledger. Check the OpenRouter activity page before you resume.
 
 ## Trial Agents (`run-trial`)

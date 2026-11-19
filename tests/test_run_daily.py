@@ -204,3 +204,22 @@ def test_with_checkpoint_25_practice_frozen_reads_it_and_practice_daily_forks_it
     assert sorted(p.name for p in kb_dir.iterdir()) == ["c-practice-daily.jsonl"]
     forked = (kb_dir / "c-practice-daily.jsonl").read_text()
     assert forked.startswith(frozen) and len(forked.splitlines()) > len(lines)
+
+
+def test_a_daily_stopped_by_candidate_exhausted_is_finished_unsolved_and_never_resumed(tmp_path, capsys):
+    from tests.test_run_trial import ScriptedModel as CandidateModel  # out of words: only Board words
+
+    config = write_config(tmp_path, players=())
+    config.write_text(config.read_text() + '\n[players.a]\ngenerator = "a"\nkb = "daily-learned"\n')
+    assert run(tmp_path, CandidateModel([]), config=config) == 0
+
+    out, err = capsys.readouterr()
+    assert "1/1 Players finished" in out and "Candidate" not in out + err  # still hidden
+    assert traces(tmp_path)["a"][-1]["error_type"] == "CandidateExhausted"
+    [kb] = (tmp_path / "runs" / "dry-run").glob("*/kb/a.jsonl")
+    assert [json.loads(x)["kind"] for x in kb.read_text().splitlines()] == ["game"]  # written, like a lost Game
+
+    model = CandidateModel(["note", "write"])
+    assert run(tmp_path, model, "--human-done", config=config) == 0
+    assert model.calls == 0  # never resumed: that would be a second attempt
+    assert "a: stopped (CandidateExhausted) in 0 Placements" in capsys.readouterr().out
