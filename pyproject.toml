@@ -20,6 +20,7 @@ run-eval = "linxicon_agent.runner.run_eval:main"
 record-pairs = "linxicon_agent.runner.pair_sets:main"
 fit-calibration = "linxicon_agent.jev.fit:main"
 browse-games = "linxicon_agent.harness.server:main"
+harness = "linxicon_agent.harness.server:harness"
 
 [dependency-groups]
 dev = [

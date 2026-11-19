@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Linxicon · Control panel</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/board.js" defer></script>
+  <script src="/control.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <a class="brand" href="/control" aria-label="Linxicon control panel"><span class="brand-mark">L</span> linxicon <span class="brand-detail">/ control panel</span></a>
+    <nav id="nav" class="nav"><a href="/">Viewer</a><a href="/control" aria-current="page">Control</a><a href="/play">Play</a></nav>
+    <span class="local-label"><span class="dot"></span> Operator</span>
+  </header>
+  <main class="page">
+    <p id="error" class="alert" role="alert" hidden></p>
+    <section class="panel">
+      <div class="panel-heading"><h1>Today's Daily</h1><span id="date" class="muted small"></span></div>
+      <dl class="status-list">
+        <dt>Pair</dt><dd id="status-pair">Loading…</dd>
+        <dt>Human</dt><dd id="status-human"></dd>
+        <dt>Agents</dt><dd id="status-agents"></dd>
+        <dt>Results</dt><dd id="status-results"></dd>
+      </dl>
+      <p class="muted small">Linxicon keeps no archive: record each day's pair after 00:00 UTC and before the next rollover.</p>
+    </section>
+    <section class="panel">
+      <h3>Commands</h3>
+      <p class="muted small">Each button runs the operator command shown beside it, from the repo root. One command runs at a time.</p>
+      <div class="commands">
+        <div><button data-command="record-daily">Record the Daily pair</button><code>record-daily</code></div>
+        <div><a class="button" href="/play">Play the Daily</a><span class="muted small">the relay's Game, in the browser</span></div>
+        <div><button data-command="run-daily-dry">Dry run</button><code>run-daily --dry-run --budget 3</code></div>
+        <div><button data-command="run-daily">Run the agents</button><code>run-daily</code></div>
+        <div><button data-command="human-done">Mark human done</button><code>run-daily --human-done</code></div>
+      </div>
+      <p class="muted small">Don't run the agents while <code>run-train</code> or <code>run-eval</code> runs: the processes don't share a rate limit. <strong>Mark human done</strong> also plays any agent that hasn't finished, then shows their results.</p>
+    </section>
+    <section class="panel">
+      <h3>Output</h3>
+      <p id="jobs-empty" class="muted small">No commands run since the harness started.</p>
+      <div id="jobs" class="jobs"></div>
+    </section>
+  </main>
+</body>
+</html>
