@@ -223,3 +223,12 @@ def test_a_daily_stopped_by_candidate_exhausted_is_finished_unsolved_and_never_r
     assert run(tmp_path, model, "--human-done", config=config) == 0
     assert model.calls == 0  # never resumed: that would be a second attempt
     assert "a: stopped (CandidateExhausted) in 0 Placements" in capsys.readouterr().out
+
+
+def test_a_roster_player_with_lessons_settings_is_refused(tmp_path, capsys):
+    config = write_config(tmp_path, players=())
+    config.write_text(config.read_text()
+                      + '\n[players.a]\ngenerator = "a"\nlessons_writer = "anthropic/claude-sonnet-5.5"\n')
+    with pytest.raises(SystemExit):
+        run(tmp_path, ScriptedModel(["note"]), config=config)
+    assert "a: Lessons are trial-only (run-trial --lessons)" in capsys.readouterr().err

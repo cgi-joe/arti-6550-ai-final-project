@@ -114,6 +114,10 @@ A turn that comes after 2 Placements without a new Link, counted from the last L
 A fixed tip of general word knowledge that an opt-in Player's prompt shows only on Stuck turns. The generic-verb Nudge says that everyday verbs with many meanings (like set or take) can Link to many words.
 _Avoid_: Hint (the Knowledge Base's hints come from past games), anchor words
 
+**Lesson**:
+A general rule a Player writes for itself after a Game, such as which kinds of words tend to Link, kept in a short book its prompt shows on every turn. A rule never names the Game's words; a few example words may illustrate it. Lessons are a trial-only kind of Knowledge Base.
+_Avoid_: Insight, reflection, hint (the Knowledge Base's hints are words from past games)
+
 **Placement Budget**:
 The most Placements a Player may make in one game. A game that is not connected within the budget counts as unsolved.
 _Avoid_: Word budget, guess limit

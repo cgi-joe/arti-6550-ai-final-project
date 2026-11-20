@@ -15,6 +15,7 @@ from linxicon_agent.env.environment import Environment, Game, Observation, Place
 from linxicon_agent.env.rules import LINK_THRESHOLD, WORD_RE
 from linxicon_agent.jev.calibration import CalibrationMap
 from linxicon_agent.jev.client import JevClient, JevError
+from linxicon_agent.kb.lessons import Lesson, render
 from linxicon_agent.kb.store import KnowledgeBase
 from linxicon_agent.trace.trace import TraceWriter
 
@@ -27,13 +28,14 @@ class CandidateExhausted(RuntimeError):
     """A turn needs an incident/resume; no legal Candidate was generated."""
 
 
-def _retry(state: dict[str, Any], generator: str, problem: str, listed: list[dict[str, Any]]) -> list[dict[str, str]]:
+def _retry(state: dict[str, Any], generator: str, problem: str, listed: list[dict[str, Any]],
+           lessons: str = "") -> list[dict[str, str]]:
     """The regeneration prompt. `listed` is every Candidate filtered so far this turn,
     not just the last batch's, so the model can't cycle back to one it already tried."""
     note = problem + " Propose different words, none of them in dont_repeat."
     if listed:
         note += " Candidates filtered or scored this turn: " + json.dumps(listed)
-    return messages(state, generator) + [{"role": "user", "content": note}]
+    return messages(state, generator, lessons) + [{"role": "user", "content": note}]
 
 
 def _parse(content: str, generator: str) -> dict[str, Any]:
@@ -64,7 +66,8 @@ class Agent:
     def __init__(self, client: OpenRouterClient, *, generator: str,
                  kb: KnowledgeBase | None = None, is_invalid: Callable[[str], bool] | None = None,
                  jev: JevClient | None = None, calibration: CalibrationMap | None = None,
-                 lam: float = LAMBDA, tau: float = TAU, nudge: str | None = None) -> None:
+                 lam: float = LAMBDA, tau: float = TAU, nudge: str | None = None,
+                 lessons: tuple[Lesson, ...] | None = None) -> None:
         if generator not in ("a", "b", "c", "J"):
             raise ValueError(f"Unknown generator {generator!r}")
         if nudge is not None and nudge not in NUDGES:
@@ -78,6 +81,7 @@ class Agent:
         self.is_invalid = is_invalid or (self.kb.is_invalid if self.kb.enabled else None)
         self.jev, self.calibration, self.lam, self.tau = jev, calibration, lam, tau
         self.nudge = nudge
+        self.lessons = lessons  # None: no Lessons (the Roster); a run-trial --lessons run sets them between Games
         self.reset()
 
     def reset(self) -> None:
@@ -165,7 +169,8 @@ class Agent:
         nudged = self.nudge is not None and stuck
         if nudged:
             state["tip"] = NUDGES[self.nudge]
-        prompt = messages(state, self.generator)
+        lessons = render(self.lessons or ())
+        prompt = messages(state, self.generator, lessons)
         candidates = []
         calls = []
         jev_calls: list[dict[str, Any]] = []
@@ -201,7 +206,7 @@ class Agent:
                     attempt["error"] = str(exc)
                     if first_scored is not None:
                         break
-                    prompt = _retry(state, self.generator, f"Your output was unusable: {exc}.", rejected)
+                    prompt = _retry(state, self.generator, f"Your output was unusable: {exc}.", rejected, lessons)
                     continue
                 seen: set[str] = set()
                 refused = {p.word for p in obs.placements if p.outcome == "refused"}
@@ -243,7 +248,7 @@ class Agent:
                                     "No Candidate reached the value threshold." if survivors
                                     else "No Candidate survived.",
                                     [{"word": c["word"], "V": c["V"]} for c in current
-                                     if c["filter_reason"] is None] + rejected)
+                                     if c["filter_reason"] is None] + rejected, lessons)
                     continue
                 if survivors:
                     pick = output.get("pick", "").strip().lower()
@@ -252,7 +257,7 @@ class Agent:
                     selection_reason = ("single" if self.generator == "a" else
                                         "pick" if pick in survivors else "pick_filtered")
                     return selected
-                prompt = _retry(state, self.generator, "No Candidate survived.", rejected)
+                prompt = _retry(state, self.generator, "No Candidate survived.", rejected, lessons)
             # (c) and (J) never quit early: an unusable or weak regeneration still leaves the scored batch.
             scored = [c for c in candidates if "V" in c]
             if scored:
@@ -272,6 +277,7 @@ class Agent:
                        kb_hints=hints.prompt() if hints is not None else None,
                        kb_hint=hints.kind_of(selected) if hints is not None and selected else None,
                        **({"nudge": nudged} if self.nudge is not None else {}),  # Roster Traces stay unchanged
+                       **({"lessons": [x.id for x in self.lessons]} if self.lessons is not None else {}),
                        attempts=attempts,
                        regenerated=batch >= 1,
                        llm={**usage, "calls": calls, "usage_complete": usage_complete,

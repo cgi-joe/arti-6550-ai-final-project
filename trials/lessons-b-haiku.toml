@@ -1,0 +1,3 @@
+# Lessons trial (docs/lessons-trial.md): (b), learning Lessons it writes itself (Haiku 5.5). Trains with
+# --lessons learn on Practice-train 1..25, then plays the lessons set with --lessons ro:<its book>@25.
+fork = "b"
