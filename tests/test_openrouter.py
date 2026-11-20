@@ -37,6 +37,25 @@ def test_usage_hooks_surround_each_http_call_and_report_actual_billing():
     assert result.usage["request_id"] == "gen-fixture"
 
 
+
+def test_reasoning_is_off_unless_the_client_names_an_effort():
+    sent = []
+
+    def handle(request):
+        sent.append(json.loads(request.content)["reasoning"])
+        body = response_body()
+        body["usage"]["completion_tokens_details"] = {"reasoning_tokens": 7}
+        return httpx.Response(200, json=body)
+
+    with OpenRouterClient(api_key="test", transport=httpx.MockTransport(handle)) as client:
+        off = client.complete([], {})
+    with OpenRouterClient(api_key="test", reasoning_effort="low", transport=httpx.MockTransport(handle)) as client:
+        low = client.complete([], {})
+    assert sent == [{"enabled": False}, {"effort": "low"}]
+    assert "reasoning_tokens" not in off.usage  # the Roster's ledger lines and Traces stay as they were
+    assert low.usage["reasoning_tokens"] == 7
+
+
 @pytest.mark.parametrize("usage", [
     {"prompt_tokens": 37, "completion_tokens": 11},
     {"prompt_tokens": 37, "completion_tokens": 11, "cost": None},

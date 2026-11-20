@@ -136,6 +136,49 @@ def test_a_trial_plays_practice_games_tagged_trial(lab):
     assert all(x["trial"] is True and x["player"] == "b-trial" for x in lines)
 
 
+
+class RequestLog(ScriptedModel):
+    """A ScriptedModel that also keeps each request's model and reasoning setting."""
+
+    def __init__(self, words):
+        super().__init__(words)
+        self.sent = []
+
+    def __call__(self, request):
+        body = json.loads(request.content)
+        self.sent.append((body["model"], json.dumps(body["reasoning"])))
+        return super().__call__(request)
+
+
+def test_a_trial_agent_can_name_its_own_model_and_reasoning_effort(lab):
+    (lab / "sonnet-a.toml").write_text('fork = "a"\nmodel = "anthropic/claude-sonnet-5.5"\nreasoning_effort = "low"\n')
+    model = RequestLog(["note", "write"])
+    assert run(lab, "--player", str(lab / "sonnet-a.toml"), "--games", "practice:1", model=model) == 0
+    assert set(model.sent) == {("anthropic/claude-sonnet-5.5", '{"effort": "low"}')}
+    [run_dir] = trial_runs(lab, "sonnet-a")
+    manifest = json.loads((run_dir / "manifest.json").read_text())
+    assert manifest["model"] == "anthropic/claude-sonnet-5.5" and manifest["reasoning_effort"] == "low"
+
+
+def test_without_its_own_model_a_trial_agent_plays_the_roster_model_with_reasoning_off(lab):
+    model = RequestLog(["note", "write"])
+    assert run(lab, "--player", str(lab / "b-trial.toml"), "--games", "practice:1", model=model) == 0
+    assert set(model.sent) == {("anthropic/claude-haiku-5.5", '{"enabled": false}')}
+    [run_dir] = trial_runs(lab, "b-trial")
+    assert "model" not in json.loads((run_dir / "manifest.json").read_text())
+
+
+@pytest.mark.parametrize("setting, message", [
+    ('model = ""', "model must be an OpenRouter model id"),
+    ("model = 5", "model must be an OpenRouter model id"),
+    ('reasoning_effort = "none"', "reasoning_effort must be low, medium or high"),
+    ('reasoning = "low"', "unknown Player settings: reasoning"),
+])
+def test_a_bad_model_or_reasoning_setting_is_refused(lab, capsys, setting, message):
+    (lab / "b-trial.toml").write_text(f'generator = "b"\n{setting}\n')
+    assert message in refused(lab, capsys, "--games", "practice:1")
+
+
 def roster_kb(lab, lines):
     """J-daily's Knowledge Base file in the Roster's place, from (kind, fields, Daily game id, day) tuples."""
     path = lab / "runs" / "kb" / "J-daily.jsonl"

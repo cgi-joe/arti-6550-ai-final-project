@@ -113,7 +113,7 @@ uv run run-trial --player trials/J-tau02.toml --games practice:5 --kb ro:runs/kb
 uv run run-trial --player trials/J-tau02.toml --games practice:5 --kb fork:runs/kb/J-daily.jsonl@2026-11-20
 ```
 
-- **The Trial Agent's TOML** holds the Player settings: `generator` (`a`, `b`, `c` or `J`), and optionally `lam`, `tau` and `name` (default: the file's stem). `fork = "<Roster Player>"` starts from that Player's settings in `config/roster.toml`, and the file's own keys override them. The KB never comes from the TOML, only from `--kb`. Unknown keys are refused, so a misspelt `tua` can't pass unnoticed.
+- **The Trial Agent's TOML** holds the Player settings: `generator` (`a`, `b`, `c` or `J`), and optionally `lam`, `tau`, `model`, `reasoning_effort` and `name` (default: the file's stem). `model` is an OpenRouter model id that replaces the config's `model` for this Player. `reasoning_effort` (`low`, `medium` or `high`) turns reasoning on at that effort; without it reasoning is off, which some endpoints refuse (Sonnet 5.5: `Reasoning is mandatory`). With an effort set, each call's usage in the ledger and the Trace adds `reasoning_tokens`. `fork = "<Roster Player>"` starts from that Player's settings in `config/roster.toml`, and the file's own keys override them. The KB never comes from the TOML, only from `--kb`. Unknown keys are refused, so a misspelt `tua` can't pass unnoticed.
 
   ```toml
   # trials/J-tau02.toml: J-daily with a lower τ
