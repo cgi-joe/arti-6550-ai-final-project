@@ -101,6 +101,8 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
     for player, settings in config.players.items():
         try:
             players.check(settings)
+            if any(k in settings for k in players.LESSONS_SETTINGS):
+                raise ValueError("Lessons are trial-only (run-trial --lessons)")
         except ValueError as e:
             parser.error(f"{player}: {e}")
 

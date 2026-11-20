@@ -416,3 +416,152 @@ def test_the_nudge_trial_agents_fork_the_kb_off_players_with_and_without_the_nud
 def test_a_misspelt_or_mistyped_nudge_is_refused(lab, capsys, setting, message):
     (lab / "b-trial.toml").write_text(f'generator = "b"\n{setting}\n')
     assert message in refused(lab, capsys, "--games", "practice:1")
+
+
+# Lessons (docs/lessons-trial.md): --lessons learn writes a book after each Game; ro:<path>[@n] plays a frozen one.
+
+class LessonsModel(ScriptedModel):
+    """ScriptedModel, and the lesson writer: each writer call ADDs the next scripted rule."""
+
+    def __init__(self, words, rules=("Synonyms link reliably", "Verbs with many senses link widely")):
+        super().__init__(words)
+        self.rules, self.writer_requests, self.player_requests = list(rules), [], []
+
+    def __call__(self, request):
+        body = json.loads(request.content)
+        if body["response_format"]["json_schema"]["name"] != "lesson_ops":
+            self.player_requests.append(body)
+            return super().__call__(request)
+        self.calls += 1
+        self.writer_requests.append(body)
+        rule = self.rules.pop(0)
+        ops = {"ops": [{"op": "ADD", "id": "", "rule": rule, "examples": [], "replaces": ""}]}
+        return httpx.Response(200, json={
+            "id": f"gen-w{self.calls}", "model": body["model"],
+            "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(ops)}}],
+            "usage": {"prompt_tokens": 500, "completion_tokens": 80, "cost": 0.002}})
+
+
+def book_lines(run_dir):
+    return [json.loads(x) for x in (run_dir / "lessons.jsonl").read_text().splitlines()]
+
+
+def test_learning_writes_a_book_line_after_each_game_and_the_next_game_plays_with_it(lab):
+    model = LessonsModel(["note", "write"])
+    assert run(lab, "--player", str(lab / "b-trial.toml"), "--games", "practice:2", "--lessons", "learn",
+               model=model) == 0
+
+    [run_dir] = trial_runs(lab, "b-trial")
+    lines = book_lines(run_dir)
+    assert [x["n"] for x in lines] == [1, 2]
+    assert [x["game"] for x in lines] == [f"trial-b-trial-{run_dir.name}/01", f"trial-b-trial-{run_dir.name}/02"]
+    assert [[y["rule"] for y in x["lessons"]] for x in lines] == [
+        ["Synonyms link reliably"], ["Synonyms link reliably", "Verbs with many senses link widely"]]
+    # Game 1 plays with no lessons (the baseline's prompt); game 2 with game 1's book.
+    systems = [r["messages"][0]["content"] for r in model.player_requests]
+    assert "Lessons" not in systems[0] and "Lessons" not in systems[1]
+    assert all("- Synonyms link reliably" in s for s in systems[2:])
+    turns = [[t["lessons"] for t in read_trace(p) if t["event"] == "turn"]
+             for p in sorted(run_dir.glob("*/trace.jsonl"))]
+    assert turns == [[[], []], [["L1"], ["L1"]]]
+    # The writer reads the Game it learns from; its calls are in the ledger, tagged.
+    assert json.loads(model.writer_requests[0]["messages"][1]["content"])["game"]["result"] == "won"
+    writer_lines = [x for x in ledger(lab) if x.get("call") == "lessons"]
+    assert len(writer_lines) == 2 and all(x["trial"] and x["player"] == "b-trial" for x in writer_lines)
+    manifest = json.loads((run_dir / "manifest.json").read_text())
+    assert manifest["lessons"] == "learn" and manifest["lessons_writer"] == "anthropic/claude-haiku-5.5"
+
+
+def test_the_trial_cap_reached_by_a_writer_call_stops_the_run(lab, capsys):
+    (lab / "roster.toml").write_text(ROSTER.format(trial_cap=0.0025))  # game 1 fits; its writer call does not
+    assert run(lab, "--player", str(lab / "b-trial.toml"), "--games", "practice:2", "--lessons", "learn",
+               model=LessonsModel(["note", "write"])) == 1
+    assert "the lessons writer failed: spend cap" in capsys.readouterr().err
+
+
+def test_the_writer_can_be_another_model_at_its_own_reasoning_effort(lab):
+    (lab / "b-trial.toml").write_text('generator = "b"\nlessons_writer = "anthropic/claude-sonnet-5.5"\n'
+                                      'lessons_writer_effort = "low"\n')
+    model = LessonsModel(["note", "write"])
+    assert run(lab, "--player", str(lab / "b-trial.toml"), "--games", "practice:1", "--lessons", "learn",
+               model=model) == 0
+    [writer] = model.writer_requests
+    assert writer["model"] == "anthropic/claude-sonnet-5.5" and writer["reasoning"] == {"effort": "low"}
+    assert {r["model"] for r in model.player_requests} == {"anthropic/claude-haiku-5.5"}
+    assert all(r["reasoning"] == {"enabled": False} for r in model.player_requests)
+
+
+def test_a_read_only_book_is_frozen_as_of_a_game_and_nothing_is_written(lab):
+    assert run(lab, "--player", str(lab / "b-trial.toml"), "--games", "practice:2", "--lessons", "learn",
+               model=LessonsModel(["note", "write"])) == 0
+    [trained] = trial_runs(lab, "b-trial")
+    (lab / "eval.toml").write_text('generator = "b"\n')
+    model = LessonsModel(["note", "write"])
+    assert run(lab, "--player", str(lab / "eval.toml"), "--games", "practice:2",
+               "--lessons", f"ro:{trained / 'lessons.jsonl'}@1", model=model) == 0
+
+    [run_dir] = trial_runs(lab, "eval")
+    assert not (run_dir / "lessons.jsonl").exists() and model.writer_requests == []
+    assert all("- Synonyms link reliably" in r["messages"][0]["content"]
+               and "Verbs with many senses" not in r["messages"][0]["content"] for r in model.player_requests)
+    manifest = json.loads((run_dir / "manifest.json").read_text())
+    assert manifest["lessons"] == f"ro:{trained / 'lessons.jsonl'}@1"
+    assert [x["rule"] for x in manifest["lessons_book"]] == ["Synonyms link reliably"]
+    assert len(manifest["lessons_sha256"]) == 64
+
+
+def test_without_lessons_a_trial_agents_prompts_and_turns_are_unchanged(lab):
+    model = LessonsModel(["note", "write"])
+    assert run(lab, "--player", str(lab / "b-trial.toml"), "--games", "practice:1", model=model) == 0
+    [run_dir] = trial_runs(lab, "b-trial")
+    assert model.writer_requests == [] and not (run_dir / "lessons.jsonl").exists()
+    assert all("lessons" not in t for t in read_trace(next(run_dir.glob("*/trace.jsonl"))))
+    assert json.loads((run_dir / "manifest.json").read_text())["lessons"] == "none"
+
+
+@pytest.mark.parametrize("args, toml, message", [
+    (["--lessons", "learn:x"], 'generator = "b"\n', "--lessons must be none, learn or ro:<path>[@n]"),
+    (["--lessons", "ro:nowhere.jsonl"], 'generator = "b"\n', "no Lessons at nowhere.jsonl"),
+    ([], 'generator = "b"\nlessons_writer = "anthropic/claude-sonnet-5.5"\n',
+     "lessons_writer needs --lessons learn or ro:<path>"),
+    (["--lessons", "learn"], 'generator = "b"\nlessons_writer = ""\n',
+     "lessons_writer must be an OpenRouter model id"),
+    (["--lessons", "learn"], 'generator = "b"\nlessons_writer_effort = "huge"\n',
+     "lessons_writer_effort must be low, medium or high"),
+])
+def test_bad_lessons_options_are_refused(lab, capsys, args, toml, message):
+    (lab / "b-trial.toml").write_text(toml)
+    assert message in refused(lab, capsys, "--games", "practice:1", *args)
+
+
+def test_a_failed_writer_call_stops_the_run(lab, capsys):
+    class Broke(LessonsModel):
+        def __call__(self, request):
+            if json.loads(request.content)["response_format"]["json_schema"]["name"] == "lesson_ops":
+                return httpx.Response(402, json={"error": "Payment Required"})
+            return super().__call__(request)
+    assert run(lab, "--player", str(lab / "b-trial.toml"), "--games", "practice:2", "--lessons", "learn",
+               model=Broke(["note", "write"])) == 1
+    assert "lessons" in capsys.readouterr().err
+    [run_dir] = trial_runs(lab, "b-trial")
+    assert not (run_dir / "lessons.jsonl").exists() and not (run_dir / "02").exists()
+
+
+@pytest.mark.parametrize("name, fork, writer, lessons", [
+    ("lessons-b-haiku", "b", "anthropic/claude-haiku-5.5", "learn"),
+    ("lessons-b-sonnet", "b", "anthropic/claude-sonnet-5.5", "learn"),
+    ("lessons-J-haiku", "J-off", "anthropic/claude-haiku-5.5", "learn"),
+    ("lessons-b-off", "b", None, "none"),
+    ("lessons-J-off", "J-off", None, "none"),
+])
+def test_the_lessons_trial_agents_train_with_their_writer_or_play_without_lessons(lab, name, fork, writer,
+                                                                                 lessons):
+    roster = lab / "roster.toml"
+    roster.write_text(roster.read_text() + '\n[players.b]\ngenerator = "b"\n\n[players.J-off]\ngenerator = "J"\n')
+    model = LessonsModel(["note", "write"])
+    assert run(lab, "--player", str(TRIALS / f"{name}.toml"), "--games", "practice:1", "--lessons", lessons,
+               model=model) == 0
+    [run_dir] = trial_runs(lab, name)
+    manifest = json.loads((run_dir / "manifest.json").read_text())
+    assert manifest["forked_from"] == fork and manifest.get("lessons_writer") == writer
+    assert [r["model"] for r in model.writer_requests] == ([writer] if writer else [])

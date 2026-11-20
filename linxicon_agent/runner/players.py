@@ -4,8 +4,11 @@ A Player's settings are a TOML table: `generator` (a, b, c or J), optional
 `lam` and `tau` (V's λ and τ, for (c) and (J)), optional `model` (an OpenRouter
 model id in place of the config's) and `reasoning_effort` (low, medium or high;
 without it reasoning is off), an optional `nudge` (a tip its prompt shows on
-Stuck turns, see `prompts.NUDGES`) and, in the Roster config, `kb` (its Knowledge
-Base condition, see `open_kb`).
+Stuck turns, see `prompts.NUDGES`), optional `lessons_writer` and
+`lessons_writer_effort` (the model that writes its Lessons under run-trial
+`--lessons learn`, and that model's reasoning effort; default: the Player's own
+model and effort) and, in the Roster config, `kb` (its Knowledge Base condition,
+see `open_kb`).
 """
 
 from __future__ import annotations
@@ -29,7 +32,9 @@ from linxicon_agent.jev.fit import map_path
 from linxicon_agent.kb.store import KnowledgeBase
 from linxicon_agent.runner.spend import SpendGuard
 
-SETTINGS = {"generator", "lam", "tau", "kb", "model", "reasoning_effort", "nudge"}
+SETTINGS = {"generator", "lam", "tau", "kb", "model", "reasoning_effort", "nudge", "lessons_writer",
+            "lessons_writer_effort"}
+LESSONS_SETTINGS = ("lessons_writer", "lessons_writer_effort")  # trial-only: the Roster has no Lessons
 REASONING_EFFORTS = ("low", "medium", "high")
 PRACTICE_KB = ("practice-frozen", "practice-daily")  # start from Warm-up Checkpoint 25 (see run_train)
 PRACTICE_CHECKPOINT = 25
@@ -50,6 +55,12 @@ def check(settings: Mapping[str, Any]) -> None:
         raise ValueError(f"model must be an OpenRouter model id, not {settings['model']!r}")
     if "reasoning_effort" in settings and settings["reasoning_effort"] not in REASONING_EFFORTS:
         raise ValueError(f"reasoning_effort must be low, medium or high, not {settings['reasoning_effort']!r}")
+    writer = settings.get("lessons_writer")
+    if "lessons_writer" in settings and not (isinstance(writer, str) and writer):
+        raise ValueError(f"lessons_writer must be an OpenRouter model id, not {settings['lessons_writer']!r}")
+    if "lessons_writer_effort" in settings and settings["lessons_writer_effort"] not in REASONING_EFFORTS:
+        raise ValueError("lessons_writer_effort must be low, medium or high, "
+                         f"not {settings['lessons_writer_effort']!r}")
     if "nudge" in settings and settings["nudge"] not in tuple(NUDGES):  # a TOML list or table isn't hashable
         raise ValueError(f"nudge must be {', '.join(sorted(NUDGES))}, not {settings['nudge']!r}")
 
@@ -103,6 +114,14 @@ def open_kb(condition: str, own: Path, *, before: date | None = None,
             return KnowledgeBase.open(own, before=before, writable=True)
         return KnowledgeBase.fork(Path(source), own, before=before, copy_before=as_of_before)
     raise ValueError(f"unknown Knowledge Base condition {condition!r}")
+
+
+def lessons_writer(settings: Mapping[str, Any], model: str) -> tuple[str, str | None]:
+    """The model that writes the Player's Lessons and its reasoning effort: the Player's own unless
+    `lessons_writer` names another (whose effort is then `lessons_writer_effort`, else off)."""
+    if "lessons_writer" in settings:
+        return settings["lessons_writer"], settings.get("lessons_writer_effort")
+    return settings.get("model", model), settings.get("lessons_writer_effort", settings.get("reasoning_effort"))
 
 
 @contextmanager
