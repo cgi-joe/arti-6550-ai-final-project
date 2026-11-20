@@ -1,0 +1,5 @@
+# Model trial: (J) on Sonnet 5.5 on the model-2x2 pair set, against haiku-J. Sonnet 5.5's OpenRouter
+# endpoints refuse reasoning off, so it runs at the lowest effort; reasoning_tokens shows how much it thought.
+fork = "J-off"
+model = "anthropic/claude-sonnet-5.5"
+reasoning_effort = "low"

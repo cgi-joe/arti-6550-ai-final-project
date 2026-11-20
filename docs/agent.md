@@ -39,8 +39,9 @@ with OpenRouterClient() as client:
 ```
 
 `OpenRouterClient` defaults to `anthropic/claude-haiku-5.5`; `model=` overrides
-that identifier. Requests disable reasoning, require structured-output support,
-and use a strict JSON schema. The client makes no automatic retries or model
+that identifier. Requests disable reasoning unless `reasoning_effort=` names an
+effort (then each call's usage adds `reasoning_tokens`), require structured-output support,
+and use a strict JSON schema. A Player's `model` and `reasoning_effort` settings set both. The client makes no automatic retries or model
 substitutions. HTTP fixtures verify this request contract; a live model call and
 CLI wiring remain integration checks.
 

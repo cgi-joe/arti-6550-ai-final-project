@@ -5,11 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Linxicon · Game viewer</title>
   <link rel="stylesheet" href="/style.css">
+  <script src="/board.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
   <header class="masthead">
     <a class="brand" href="/" aria-label="Linxicon game viewer"><span class="brand-mark">L</span> linxicon <span class="brand-detail">/ game viewer</span></a>
+    <nav id="nav" class="nav" hidden><a href="/" aria-current="page">Viewer</a><a href="/control">Control</a><a href="/play">Play</a></nav>
     <span class="local-label"><span class="dot"></span> Local recordings</span>
   </header>
   <div class="workspace">

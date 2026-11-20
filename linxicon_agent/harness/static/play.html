@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Linxicon · Play</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/board.js" defer></script>
+  <script src="/play.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <a class="brand" href="/play" aria-label="Linxicon play"><span class="brand-mark">L</span> linxicon <span class="brand-detail">/ play</span></a>
+    <nav id="nav" class="nav"><a href="/">Viewer</a><a href="/control">Control</a><a href="/play" aria-current="page">Play</a></nav>
+    <span class="local-label"><span class="dot"></span> Human Player</span>
+  </header>
+  <main class="page">
+    <p id="error" class="alert" role="alert" hidden></p>
+    <section id="lobby" class="panel" hidden>
+      <h1>Play a Game</h1>
+      <p class="muted">You play through the same Environment as the agents, and your Game gets a Trace like theirs. You see the Board, each Placement's Pair Scores and the Placements left: no clues.</p>
+      <div class="actions">
+        <button id="start-daily" class="primary">Play today's Daily</button>
+        <button id="start-practice">New Practice Game</button>
+      </div>
+      <p class="muted small">One attempt per Daily: once you place a word, today's Daily is used. A Daily left mid-way resumes from here or from the CLI relay. Practice Games never count.</p>
+      <div id="resumable" hidden>
+        <h3>Unfinished Practice Games</h3>
+        <div id="resume-list" class="resume-list"></div>
+      </div>
+    </section>
+    <article id="game" hidden>
+      <div class="game-heading">
+        <div><p id="game-meta" class="eyebrow"></p><h2><span id="start-word"></span><span class="pair-arrow"> → </span><span id="target-word"></span></h2><p id="game-path" class="muted small"></p></div>
+        <span id="game-result" class="badge"></span>
+      </div>
+      <div class="metrics">
+        <div><span class="metric-label">Placements used</span><strong id="metric-placement"></strong></div>
+        <div><span class="metric-label">Placements left</span><strong id="metric-left"></strong></div>
+        <div><span class="metric-label">Board words</span><strong id="metric-words"></strong></div>
+        <div><span class="metric-label">Links</span><strong id="metric-links"></strong></div>
+      </div>
+      <form id="place-form" class="place-form">
+        <label for="word" class="sr-only">Word</label>
+        <input id="word" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Type a word and press Enter…">
+        <button id="place" class="primary" type="submit">Place</button>
+        <button id="leave" type="button">Leave</button>
+      </form>
+      <p class="muted small" id="place-note">Typos count: a Refused word still uses one of the Placements.</p>
+      <div class="board-layout">
+        <section class="panel board-panel" aria-label="Board">
+          <div class="panel-heading"><h3>Board</h3><div class="export-actions"><button id="export-svg" class="quiet">Save SVG</button><button id="export-png" class="quiet">Save PNG</button></div></div>
+          <div class="legend"><span class="start">Start</span><span class="gradient-key">Link distance</span><span class="target">Target</span><span class="floating">Floating</span><span>Filled = endpoints or Chain · Dashed = evicted</span></div>
+          <svg id="board" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" role="img" aria-label="Board"></svg>
+          <p id="chain" class="chain"></p>
+        </section>
+        <section class="panel inspector" aria-label="Last Placement">
+          <p class="eyebrow" id="placement-number"></p><h3 id="placement-word"></h3><p id="placement-outcome" class="muted"></p>
+          <h4>Pair Scores</h4><p id="scores-empty" class="muted small"></p><div id="scores" class="scores"></div>
+          <div id="evictions" class="small"></div>
+        </section>
+      </div>
+      <section class="panel">
+        <h3>Placements</h3>
+        <ol id="history" class="history"></ol>
+      </section>
+      <div class="actions"><button id="back" hidden>Back to games</button></div>
+    </article>
+  </main>
+</body>
+</html>

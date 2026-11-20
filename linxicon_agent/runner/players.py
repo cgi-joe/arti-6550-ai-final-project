@@ -1,9 +1,11 @@
 """An agent Player's settings → its Agent, shared by run-daily and run-trial.
 
 A Player's settings are a TOML table: `generator` (a, b, c or J), optional
-`lam` and `tau` (V's λ and τ, for (c) and (J)), an optional `nudge` (a tip its
-prompt shows on Stuck turns, see `prompts.NUDGES`) and, in the Roster config,
-`kb` (its Knowledge Base condition, see `open_kb`).
+`lam` and `tau` (V's λ and τ, for (c) and (J)), optional `model` (an OpenRouter
+model id in place of the config's) and `reasoning_effort` (low, medium or high;
+without it reasoning is off), an optional `nudge` (a tip its prompt shows on
+Stuck turns, see `prompts.NUDGES`) and, in the Roster config, `kb` (its Knowledge
+Base condition, see `open_kb`).
 """
 
 from __future__ import annotations
@@ -27,7 +29,8 @@ from linxicon_agent.jev.fit import map_path
 from linxicon_agent.kb.store import KnowledgeBase
 from linxicon_agent.runner.spend import SpendGuard
 
-SETTINGS = {"generator", "lam", "tau", "kb", "nudge"}
+SETTINGS = {"generator", "lam", "tau", "kb", "model", "reasoning_effort", "nudge"}
+REASONING_EFFORTS = ("low", "medium", "high")
 PRACTICE_KB = ("practice-frozen", "practice-daily")  # start from Warm-up Checkpoint 25 (see run_train)
 PRACTICE_CHECKPOINT = 25
 
@@ -43,6 +46,10 @@ def check(settings: Mapping[str, Any]) -> None:
         raise ValueError(f"unknown Player settings: {', '.join(sorted(unknown))}")
     if settings.get("generator") not in ("a", "b", "c", "J"):
         raise ValueError(f"generator must be a, b, c or J, not {settings.get('generator')!r}")
+    if "model" in settings and not (isinstance(settings["model"], str) and settings["model"]):
+        raise ValueError(f"model must be an OpenRouter model id, not {settings['model']!r}")
+    if "reasoning_effort" in settings and settings["reasoning_effort"] not in REASONING_EFFORTS:
+        raise ValueError(f"reasoning_effort must be low, medium or high, not {settings['reasoning_effort']!r}")
     if "nudge" in settings and settings["nudge"] not in tuple(NUDGES):  # a TOML list or table isn't hashable
         raise ValueError(f"nudge must be {', '.join(sorted(NUDGES))}, not {settings['nudge']!r}")
 
@@ -102,12 +109,14 @@ def open_kb(condition: str, own: Path, *, before: date | None = None,
 def agent(settings: Mapping[str, Any], *, model: str, guard: SpendGuard, tags: Mapping[str, Any],
           kb: KnowledgeBase, openrouter_transport: httpx.BaseTransport | None = None,
           jev_transport: httpx.BaseTransport | None = None) -> Iterator[Agent]:
-    """The Player's Agent, with its OpenRouter (and for (J), Jev) client open. Every call goes
-    through `guard` and into the ledger with `tags`."""
+    """The Player's Agent, with its OpenRouter (and for (J), Jev) client open, on the Player's own
+    `model` if it names one. Every call goes through `guard` and into the ledger with `tags`."""
     hooks: dict[str, Any] = {"before_call": guard.before_call,
                              "on_usage": lambda usage: guard.record(usage, **tags)}
     with ExitStack() as stack:
-        llm = stack.enter_context(OpenRouterClient(model=model, transport=openrouter_transport, **hooks))
+        llm = stack.enter_context(OpenRouterClient(model=settings.get("model", model),
+                                                   reasoning_effort=settings.get("reasoning_effort"),
+                                                   transport=openrouter_transport, **hooks))
         jev = calibration = None
         if settings["generator"] == "J":
             jev = stack.enter_context(JevClient(transport=jev_transport, **hooks))

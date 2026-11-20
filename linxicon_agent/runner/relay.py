@@ -48,19 +48,7 @@ def play(env: Environment, game: Game, trace: TraceWriter, read_word: Callable[[
     than started. A game left mid-way gets no `game_end` line, so it can be
     resumed later.
     """
-    if history is None:
-        obs = env.start(game)
-        trace.game_start(obs)
-    else:
-        if not isinstance(env, LinxiconEnvironment):
-            raise TypeError("only a LinxiconEnvironment can resume a game")
-        obs, recovered = env.resume(game, history)
-        trace.incident("resumed", placements=len(history))
-        for r in recovered:
-            trace.incident("recovered", word=r.placement.word, n=r.placement.n,
-                           note="on the game's page but not in the Trace; scores are its drawn Links only")
-            trace.placement(r)
-            show(f"recovered from the game's page: {r.placement.word!r}")
+    obs = begin(env, game, trace, show, history=history)
     show(describe(obs))
     while obs.status == "in_progress":
         word = read_word(obs)
@@ -82,6 +70,56 @@ def play(env: Environment, game: Game, trace: TraceWriter, read_word: Callable[[
     trace.game_end(obs)
     show(f"game over: {obs.status}" + (f" in {obs.placements_used} Placements" if obs.status == "won" else ""))
     return obs
+
+
+def begin(env: Environment, game: Game, trace: TraceWriter, show: Callable[[str], None], *,
+          history: Sequence[Placement] | None = None) -> Observation:
+    """Start `game`, or resume it from `history` (its Trace's Placements), and write that to the Trace."""
+    if history is None:
+        obs = env.start(game)
+        trace.game_start(obs)
+        return obs
+    obs, recovered = env.resume(game, history)
+    trace.incident("resumed", placements=len(history))
+    for r in recovered:
+        trace.incident("recovered", word=r.placement.word, n=r.placement.n,
+                       note="on the game's page but not in the Trace; scores are its drawn Links only")
+        trace.placement(r)
+        show(f"recovered from the game's page: {r.placement.word!r}")
+    return obs
+
+
+class Finished(Exception):
+    """The Player has already finished this Game: one attempt per Player per Daily."""
+
+
+def open_game(game_dir: Path, *, player: str, game: Game, resuming: bool = False) -> list[Placement] | None:
+    """Ready `game_dir` for a human's Game: the Trace's Placements to resume from, or None to start.
+
+    Writes the manifest on first use. Raises `Finished` if the Trace has a
+    `game_end`, and FileNotFoundError if `resuming` but there is no Trace.
+    """
+    trace_path = game_dir / "trace.jsonl"
+    history = None
+    if trace_path.exists():
+        events = read_trace(trace_path)
+        if any(e["event"] == "game_end" for e in events):
+            raise Finished(f"{player} has already finished this Game ({trace_path})")
+        if any(e["event"] == "game_start" for e in events):
+            history = placements(events)
+    elif resuming:
+        raise FileNotFoundError(f"no Trace at {trace_path}")
+    if not (game_dir / "manifest.json").exists():
+        write_manifest(game_dir, player=player, game_type=game.type, relay=True)
+    return history
+
+
+def todays_daily(runs: Path, player: str) -> tuple[record_daily.DailyPair, Path]:
+    """Read and record today's Daily pair; returns it with the Player's Game directory."""
+    with httpx.Client(timeout=30, follow_redirects=True) as http:
+        pair = record_daily.fetch_daily_pair(http)
+    record_daily.record(pair, record_daily.DEFAULT_RECORD_FILE)
+    return pair, runs / "daily" / str(pair.game_id) / player
 
 
 def describe_placement(r: PlacementResult) -> str:
@@ -156,29 +194,18 @@ def main(argv: list[str] | None = None) -> int:
     else:
         game = Game("daily")
         try:
-            with httpx.Client(timeout=30, follow_redirects=True) as http:
-                pair = record_daily.fetch_daily_pair(http)
-            record_daily.record(pair, record_daily.DEFAULT_RECORD_FILE)
+            pair, game_dir = todays_daily(args.runs, args.player)
         except (record_daily.RecordError, httpx.HTTPError) as e:
             print(f"relay: could not read today's Daily: {e}", file=sys.stderr)
             return 1
         print(f"Daily #{pair.game_id} ({pair.date}): {pair.tl} → {pair.br}")
-        game_dir = args.runs / "daily" / str(pair.game_id) / args.player
 
     trace_path = game_dir / "trace.jsonl"
-    history = None
-    if trace_path.exists():
-        events = read_trace(trace_path)
-        if any(e["event"] == "game_end" for e in events):
-            print(f"relay: {args.player} has already finished this Game ({trace_path})", file=sys.stderr)
-            return 1
-        if any(e["event"] == "game_start" for e in events):
-            history = placements(events)
-    elif args.resume:
-        print(f"relay: no Trace at {trace_path}", file=sys.stderr)
+    try:
+        history = open_game(game_dir, player=args.player, game=game, resuming=bool(args.resume))
+    except (Finished, FileNotFoundError) as e:
+        print(f"relay: {e}", file=sys.stderr)
         return 1
-    if not (game_dir / "manifest.json").exists():
-        write_manifest(game_dir, player=args.player, game_type=game.type, relay=True)
 
     shots = None
     with LinxiconClient(game_dir / "jar.json") as client, \

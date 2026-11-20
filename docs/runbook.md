@@ -77,8 +77,63 @@ Open **http://127.0.0.1:8765**. Use `--port 8766` to choose another port or
 The viewer reads local Traces only. It makes no game or model requests and changes
 no run files. Daily agent results remain hidden, including through the API, until
 that Daily's `human_done` marker exists. Use the existing `run-daily --human-done`
-routine after the human plays. Browser play and operator controls are not included
-in this first viewer slice.
+routine after the human plays. For browser play and the control panel, start
+`harness` instead (next section): it serves this same viewer too.
+
+## Control panel and browser play (`harness`)
+
+From the repo root:
+
+```bash
+uv run harness
+```
+
+It serves three pages on **http://127.0.0.1:8765** (`--port` and `--runs` as for
+`browse-games`): **Control** (`/control`), **Play** (`/play`) and the **Viewer** (`/`).
+Stop it with Ctrl-C. It refuses requests from other sites (any `Host` or
+`Origin` but `127.0.0.1` or `localhost`) and any POST that isn't JSON.
+
+**Control panel.** It shows today's Daily (UTC date): whether its pair is
+recorded, the human's Game (not started, in progress, finished), how many agent
+Players have finished, and whether results are shown (`human_done`). Like
+`run-daily`, it shows only counts for the agents until the human is done.
+Its buttons run the operator commands as subprocesses from the repo root and
+show their output as it arrives:
+
+| Button | Runs |
+| --- | --- |
+| Record the Daily pair | `record-daily` |
+| Dry run | `run-daily --dry-run --budget 3` |
+| Run the agents | `run-daily` |
+| Mark human done | `run-daily --human-done` (also plays any agent that hasn't finished) |
+
+The commands stay the source of truth: the panel adds nothing to them, and
+everything in their sections of this runbook still applies. Only one command
+runs at a time. Commit `data/daily_pairs.jsonl` afterwards, as with the CLI.
+Each command's output also goes to `runs/harness-logs/<UTC timestamp>-<n>-<command>.log`.
+Stopping the harness (Ctrl-C) doesn't stop a command it started: the command
+carries on and its log keeps its output. The panel lists only commands started
+since the harness started.
+
+**Play.** The browser front end of the [CLI relay](#play-the-daily-on-the-cli-relay-human-player):
+the same Environment, Game directory (`runs/daily/<gameId>/human/`, or
+`runs/practice/human/<timestamp>/`), cookie jar, Trace and manifest. So the
+same rules hold: one attempt per Daily, typos count, and a finished Daily is
+refused.
+
+- **Play today's Daily** records today's pair first, then starts the Game, or
+  resumes it if the human left it mid-way (in the browser or on the relay).
+- **New Practice Game** starts a fresh one. Unfinished Practice Games are listed
+  under the buttons; click one to resume it.
+- Type a word and press Enter. The page shows the Board (drawn from the Game's own
+  Trace), the last Placement's outcome and its Pair Score against every Board word,
+  the Placements used and left, and the Placements so far. No clue, no
+  `update-semantics`, no agent Traces. **Save SVG** / **Save PNG** download the Board.
+- **Leave** stops without ending the Game; start it again to resume. A site error or
+  `RulesMismatch` adds an `incident` to the Trace and closes the Game, as on the
+  relay; start it again to resume, and if it fails again, stop and investigate.
+- Don't play the same Game on the relay and in the browser at once.
+- There are no screenshots of the game's own page; use the relay for those.
 
 ## Run the agents on the Daily (`run-daily`)
 
@@ -113,7 +168,7 @@ uv run run-trial --player trials/J-tau02.toml --games practice:5 --kb ro:runs/kb
 uv run run-trial --player trials/J-tau02.toml --games practice:5 --kb fork:runs/kb/J-daily.jsonl@2026-11-20
 ```
 
-- **The Trial Agent's TOML** holds the Player settings: `generator` (`a`, `b`, `c` or `J`), and optionally `lam`, `tau`, `nudge` and `name` (default: the file's stem). `fork = "<Roster Player>"` starts from that Player's settings in `config/roster.toml`, and the file's own keys override them. The KB never comes from the TOML, only from `--kb`. Unknown keys are refused, so a misspelt `tua` can't pass unnoticed.
+- **The Trial Agent's TOML** holds the Player settings: `generator` (`a`, `b`, `c` or `J`), and optionally `lam`, `tau`, `model`, `reasoning_effort`, `nudge` and `name` (default: the file's stem). `model` is an OpenRouter model id that replaces the config's `model` for this Player. `reasoning_effort` (`low`, `medium` or `high`) turns reasoning on at that effort; without it reasoning is off, which some endpoints refuse (Sonnet 5.5: `Reasoning is mandatory`). With an effort set, each call's usage in the ledger and the Trace adds `reasoning_tokens`. `fork = "<Roster Player>"` starts from that Player's settings in `config/roster.toml`, and the file's own keys override them. The KB never comes from the TOML, only from `--kb`. Unknown keys are refused, so a misspelt `tua` can't pass unnoticed.
 
   ```toml
   # trials/J-tau02.toml: J-daily with a lower τ
