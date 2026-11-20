@@ -146,7 +146,7 @@ class Agent:
         if obs.placements_used == 0:
             self.reset()
         new = obs.placements[self._last_placement:]
-        stuck = False  # this turn switches the Anchor Pair after 2 Placements without a new Link
+        stuck = False  # a Stuck turn: 2 Placements without a new Link, so move on to the next Anchor Pair
         if self._anchor not in identities or any(p.outcome == "linked" for p in new):
             index, self._stagnant = 0, 0
         else:
@@ -271,7 +271,7 @@ class Agent:
                        requested_pick=requested_pick, selection_reason=selection_reason,
                        kb_hints=hints.prompt() if hints is not None else None,
                        kb_hint=hints.kind_of(selected) if hints is not None and selected else None,
-                       **({"nudge": nudged} if self.nudge is not None else {}),
+                       **({"nudge": nudged} if self.nudge is not None else {}),  # Roster Traces stay unchanged
                        attempts=attempts,
                        regenerated=batch >= 1,
                        llm={**usage, "calls": calls, "usage_complete": usage_complete,

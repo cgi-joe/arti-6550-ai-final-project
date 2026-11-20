@@ -18,10 +18,10 @@ letters. Refused words still cost a Placement. Never repeat a Board word or
 a previously Refused word. Aim to bridge the Anchor Pair or move one side
 toward the other. Return only the requested JSON, without reasoning."""
 
-# Nudges: a Player's opt-in `nudge` setting adds its tip to the Board state on stuck turns only.
+# Nudges: a Player's opt-in `nudge` setting adds its tip to the Board state on Stuck turns only.
 # A tip states general word knowledge any human player has, never anything learned from the Oracle.
-NUDGES = {"generic-verbs": "Your last Placements formed no Link. Everyday verbs with many meanings "
-                           "(like set or take) can Link to many words; consider some."}
+NUDGES = {"generic-verbs": "Everyday verbs with many meanings (like set or take) can Link to many words; "
+                           "consider some."}
 
 
 def board_state(obs: Observation) -> dict[str, Any]:

@@ -107,8 +107,11 @@ _Avoid_: Target component, target chain
 The Start Side word and Target Side word with the highest Pair Score between them: where the gap between the two Sides looks narrowest, and so what a turn aims to bridge.
 _Avoid_: Frontier, focus pair
 
+**Stuck turn**:
+A turn that comes after 2 Placements without a new Link, counted from the last Link or the last Stuck turn. On it the agent moves on to the next-ranked Anchor Pair, if there is another. A long run without Links has a Stuck turn every other turn.
+
 **Nudge**:
-A fixed tip of general word knowledge that an opt-in Player's prompt shows only on stuck turns, the turns where its Anchor Pair switches after 2 Placements without a new Link. The generic-verb Nudge says that everyday verbs with many meanings (like set or take) can Link to many words.
+A fixed tip of general word knowledge that an opt-in Player's prompt shows only on Stuck turns. The generic-verb Nudge says that everyday verbs with many meanings (like set or take) can Link to many words.
 _Avoid_: Hint (the Knowledge Base's hints come from past games), anchor words
 
 **Placement Budget**:

@@ -13,7 +13,7 @@ from tests.test_agent import RecordedModel, candidate
 from tests.test_value_agents import RecordedJev, calibration  # calibration is a pytest fixture
 
 # sun/tea: fog, mist, yak and elk form no Link, ant Links sun, dog bridges ant and tea.
-# Turns 3 and 5 are stuck: each switches the Anchor Pair after 2 Placements without a new Link.
+# Turns 3 and 5 are Stuck turns, each after 2 Placements without a new Link.
 WORDS = ["fog", "mist", "yak", "elk", "ant", "dog"]
 STUCK = [False, False, True, False, True, False]
 SCORES = {("fog", "sun"): 0.39, ("mist", "tea"): 0.38, ("ant", "sun"): 0.8, ("dog", "ant"): 0.9, ("dog", "tea"): 0.9}
@@ -57,7 +57,7 @@ def untipped(request):
 
 # SHA-256 of every request's messages in `play`, as main sent them before the Nudge existed (bf9511a).
 # The Roster is frozen (spec §8): a Player without a Nudge must keep these byte for byte.
-ROSTER_PROMPTS = {
+ROSTER_PROMPT_SHA256 = {
     "a": "b0b1d45045d31bb02e378929045e6b4d52a404286c0db9901662905d377af99a",
     "b": "082b798b63b69b3e310c7797bf2de51f1c7d8916c8c0ba6113b37beb7a58b948",
     "c": "daa3fe800b070e352300a7b40918942148e63cca24ab42b899f892e51a12a02a",
@@ -69,7 +69,7 @@ ROSTER_PROMPTS = {
 def test_without_a_nudge_the_roster_s_prompts_and_turns_are_unchanged(tmp_path, calibration, generator):
     requests, turns = play(tmp_path, generator, calibration)
     sent = json.dumps([r["messages"] for r in requests]).encode()
-    assert hashlib.sha256(sent).hexdigest() == ROSTER_PROMPTS[generator]
+    assert hashlib.sha256(sent).hexdigest() == ROSTER_PROMPT_SHA256[generator]
     assert not any("tip" in state(r) for r in requests)
     assert not any("nudge" in t for t in turns)
 

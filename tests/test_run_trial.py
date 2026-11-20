@@ -359,7 +359,7 @@ def test_the_nudge_trial_agents_fork_the_kb_off_players_with_and_without_the_nud
     assert manifest["forked_from"] == fork
     assert manifest.get("nudge", "absent") == ("generic-verbs" if nudged else "absent")
     turns = [e for e in read_trace(next(run_dir.glob("*/trace.jsonl"))) if e["event"] == "turn"]
-    stuck = [False, False, True, False, False]  # turn 3 switches the Anchor Pair after fog and mist
+    stuck = [False, False, True, False, False]  # turn 3 is a Stuck turn, after fog and mist
     assert [t.get("nudge", "absent") for t in turns] == (stuck if nudged else ["absent"] * 5)
     assert ["tip" in s for s in model.states] == (stuck if nudged else [False] * 5)
 
@@ -370,6 +370,6 @@ def test_the_nudge_trial_agents_fork_the_kb_off_players_with_and_without_the_nud
     ("nudge = true", "nudge must be generic-verbs, not True"),
     ('nudge = ["generic-verbs"]', "nudge must be generic-verbs, not ['generic-verbs']"),
 ])
-def test_a_misspelt_nudge_is_refused(lab, capsys, setting, message):
+def test_a_misspelt_or_mistyped_nudge_is_refused(lab, capsys, setting, message):
     (lab / "b-trial.toml").write_text(f'generator = "b"\n{setting}\n')
     assert message in refused(lab, capsys, "--games", "practice:1")

@@ -2,7 +2,7 @@
 
 A Player's settings are a TOML table: `generator` (a, b, c or J), optional
 `lam` and `tau` (V's λ and τ, for (c) and (J)), an optional `nudge` (a tip its
-prompt shows on stuck turns, see `prompts.NUDGES`) and, in the Roster config,
+prompt shows on Stuck turns, see `prompts.NUDGES`) and, in the Roster config,
 `kb` (its Knowledge Base condition, see `open_kb`).
 """
 
