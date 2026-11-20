@@ -73,6 +73,13 @@ Open **http://127.0.0.1:8765**. Use `--port 8766` to choose another port or
 - Click **Refresh** to discover new Games or reload a Trace still being written.
   An unfinished Trace does not imply its Player is currently running. Incidents
   and turns without a Placement appear at the end of its replay.
+- **Compare** (`/compare`) shows one pair's Games side by side: pick the pair
+  (game type and words; the pairs played most often come first), and every
+  visible Game of it gets a column with its result, Placements, Chain, Board and
+  placed words. The **Placement** slider steps every Board to the same Placement;
+  a Game that finished sooner stays at its last one. **Open in viewer** opens that
+  Game in the viewer. Dry runs are compared apart from the real Daily, and hidden
+  Daily agent Games are counted, not shown.
 
 The viewer reads local Traces only. It makes no game or model requests and changes
 no run files. Daily agent results remain hidden, including through the API, until
@@ -88,8 +95,9 @@ From the repo root:
 uv run harness
 ```
 
-It serves three pages on **http://127.0.0.1:8765** (`--port` and `--runs` as for
-`browse-games`): **Control** (`/control`), **Play** (`/play`) and the **Viewer** (`/`).
+It serves four pages on **http://127.0.0.1:8765** (`--port` and `--runs` as for
+`browse-games`): **Control** (`/control`), **Play** (`/play`), the **Viewer** (`/`) and
+**Compare** (`/compare`).
 Stop it with Ctrl-C. It refuses requests from other sites (any `Host` or
 `Origin` but `127.0.0.1` or `localhost`) and any POST that isn't JSON.
 
