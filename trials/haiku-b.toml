@@ -1,0 +1,3 @@
+# Model trial: (b) on Haiku 5.5, reasoning off (the Roster's b), on the model-2x2 pair set,
+# the baseline for sonnet-b on the same pairs.
+fork = "b"
