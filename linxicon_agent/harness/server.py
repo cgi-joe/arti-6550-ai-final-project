@@ -65,7 +65,7 @@ class TraceStore:
         self.runs = runs.resolve()
 
     def read(self, trace_id: str) -> list[dict[str, Any]]:
-        events, path = self.parse(trace_id)
+        events, path = self._parse(trace_id)
         start = next(e for e in events if e["event"] == "game_start")
         relative = path.relative_to(self.runs)
         if start["game"]["type"] == "daily" and relative.parts[0] != "dry-run":
@@ -76,8 +76,8 @@ class TraceStore:
                 raise PermissionError("Daily agent results are hidden until --human-done")
         return events
 
-    def parse(self, trace_id: str) -> tuple[list[dict[str, Any]], Path]:
-        """A Trace's events, whoever may see them: callers outside `read` may use only the pair."""
+    def _parse(self, trace_id: str) -> tuple[list[dict[str, Any]], Path]:
+        """A Trace's events before the Daily visibility check: outside `read`, use only the pair."""
         path = (self.runs / trace_id).resolve()
         if not path.is_relative_to(self.runs) or path.name != "trace.jsonl":
             raise FileNotFoundError("Trace not found")
@@ -121,7 +121,7 @@ class TraceStore:
         for path in self.runs.rglob("trace.jsonl"):
             trace_id = path.relative_to(self.runs).as_posix()
             try:
-                events, _ = self.parse(trace_id)
+                events, _ = self._parse(trace_id)
                 start = next(e for e in events if e["event"] == "game_start")
                 # Dry runs are their own game type, as in the viewer's filter.
                 kind = "dry-run" if trace_id.startswith("dry-run/") else start["game"]["type"]

@@ -1,6 +1,5 @@
 "use strict";
 
-const playerTypeName = (type) => ({human:"Human",a:"(a) Single Candidate",b:"(b) Choose from Candidates",c:"(c) Self-scored",J:"(J) Jev-scored"}[type] || "Unknown type");
 let games = [], replay = null, index = 0, timer = null, request = 0;
 
 function stop() {

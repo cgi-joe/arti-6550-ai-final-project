@@ -1,6 +1,5 @@
 "use strict";
 
-const playerTypeName = (type) => ({human:"Human",a:"(a)",b:"(b)",c:"(c)",J:"(J)"}[type] || "Unknown type");
 const gameTypeName = (type) => ({daily:"Daily", practice:"Practice", "dry-run":"Dry run"}[type] || type);
 let comparison = null, request = 0;
 

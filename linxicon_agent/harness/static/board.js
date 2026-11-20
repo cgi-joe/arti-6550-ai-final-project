@@ -1,11 +1,12 @@
 "use strict";
 
-// Shared by the viewer, the control panel and play: helpers, the Board render and its export.
+// Shared by the viewer, compare, the control panel and play: helpers, the Board render and its export.
 
 const $ = (id) => document.getElementById(id);
 const text = (id, value) => { $(id).textContent = value; };
 const number = (value) => typeof value === "number" ? value.toFixed(3) : "—";
 const statusName = (status) => ({won: "Won", "budget-lost": "Budget used", "game-cap-lost": "Board full", in_progress: "Unfinished"}[status] || status);
+const playerTypeName = (type) => ({human:"Human",a:"(a) Single Candidate",b:"(b) Choose from Candidates",c:"(c) Self-scored",J:"(J) Jev-scored"}[type] || "Unknown type");
 
 function element(tag, value, className) {
   const node = document.createElement(tag);
