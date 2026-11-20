@@ -3,6 +3,7 @@
 import hashlib
 import json
 from datetime import UTC, datetime
+from pathlib import Path
 
 import httpx
 import pytest
@@ -338,3 +339,37 @@ def test_a_practice_trial_never_sees_todays_daily_lines(lab):
 def test_a_roster_config_without_a_trial_cap_is_refused(lab, capsys):
     (lab / "roster.toml").write_text(ROSTER.format(trial_cap=5.0).replace("trial_cap_usd = 5.0\n", ""))
     assert "trial_cap_usd" in refused(lab, capsys, "--games", "practice:1")
+
+
+TRIALS = Path(__file__).parents[1] / "trials"
+
+
+@pytest.mark.parametrize("name, fork, nudged", [
+    ("nudge-c", "c-off", True), ("nudge-J", "J-off", True),
+    ("nudge-c-baseline", "c-off", False), ("nudge-J-baseline", "J-off", False),
+])
+def test_the_nudge_trial_agents_fork_the_kb_off_players_with_and_without_the_nudge(lab, name, fork, nudged):
+    roster = lab / "roster.toml"
+    roster.write_text(roster.read_text() + '\n[players.c-off]\ngenerator = "c"\n\n[players.J-off]\ngenerator = "J"\n')
+    model = ScriptedModel(["fog", "mist", "yak", "note", "write"])  # fog, mist and yak form no Link
+    assert run(lab, "--player", str(TRIALS / f"{name}.toml"), "--games", "practice:1", model=model) == 0
+
+    [run_dir] = trial_runs(lab, name)
+    manifest = json.loads((run_dir / "manifest.json").read_text())
+    assert manifest["forked_from"] == fork
+    assert manifest.get("nudge", "absent") == ("generic-verbs" if nudged else "absent")
+    turns = [e for e in read_trace(next(run_dir.glob("*/trace.jsonl"))) if e["event"] == "turn"]
+    stuck = [False, False, True, False, False]  # turn 3 switches the Anchor Pair after fog and mist
+    assert [t.get("nudge", "absent") for t in turns] == (stuck if nudged else ["absent"] * 5)
+    assert ["tip" in s for s in model.states] == (stuck if nudged else [False] * 5)
+
+
+@pytest.mark.parametrize("setting, message", [
+    ('nuge = "generic-verbs"', "unknown Player settings: nuge"),
+    ('nudge = "generic-verb"', "nudge must be generic-verbs, not 'generic-verb'"),
+    ("nudge = true", "nudge must be generic-verbs, not True"),
+    ('nudge = ["generic-verbs"]', "nudge must be generic-verbs, not ['generic-verbs']"),
+])
+def test_a_misspelt_nudge_is_refused(lab, capsys, setting, message):
+    (lab / "b-trial.toml").write_text(f'generator = "b"\n{setting}\n')
+    assert message in refused(lab, capsys, "--games", "practice:1")

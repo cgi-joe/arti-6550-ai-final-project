@@ -113,13 +113,14 @@ uv run run-trial --player trials/J-tau02.toml --games practice:5 --kb ro:runs/kb
 uv run run-trial --player trials/J-tau02.toml --games practice:5 --kb fork:runs/kb/J-daily.jsonl@2026-11-20
 ```
 
-- **The Trial Agent's TOML** holds the Player settings: `generator` (`a`, `b`, `c` or `J`), and optionally `lam`, `tau` and `name` (default: the file's stem). `fork = "<Roster Player>"` starts from that Player's settings in `config/roster.toml`, and the file's own keys override them. The KB never comes from the TOML, only from `--kb`. Unknown keys are refused, so a misspelt `tua` can't pass unnoticed.
+- **The Trial Agent's TOML** holds the Player settings: `generator` (`a`, `b`, `c` or `J`), and optionally `lam`, `tau`, `nudge` and `name` (default: the file's stem). `fork = "<Roster Player>"` starts from that Player's settings in `config/roster.toml`, and the file's own keys override them. The KB never comes from the TOML, only from `--kb`. Unknown keys are refused, so a misspelt `tua` can't pass unnoticed.
 
   ```toml
   # trials/J-tau02.toml: J-daily with a lower τ
   fork = "J-daily"
   tau = 0.2
   ```
+- **`nudge = "generic-verbs"`** (opt-in; no Roster Player has it) adds a `tip` to the prompt's Board state on stuck turns only, the turns where the Anchor Pair switches after 2 Placements without a new Link: everyday verbs with many meanings (like set or take) can Link to many words. A nudged Player's `turn` events carry `nudge: true` or `false`, so analysis can split nudged turns from the rest; without the setting, prompts and Traces are unchanged. `trials/nudge-c.toml` and `trials/nudge-J.toml` fork `c-off` and `J-off` with it, and `trials/nudge-{c,J}-baseline.toml` are the same forks without it. Why, and the proposed comparison: [`generic-verb-probe.md`](generic-verb-probe.md).
 - **`--games`:** `practice:N` plays N fresh random Practice Games, each on its own cookie. `set:<name>` plays every pair of a recorded [pair set](#pair-sets-record-pairs) in order, on the pair's own cookie; add `--repeat K` to play each pair K times in a row. `practice-train:i..j` plays pairs i to j of the Practice-train Set the same way. **Practice-eval is always refused** (it is the held-out yardstick), except under `--audit-eval` below.
 - **`--kb`:**
   - `none` (default): no Knowledge Base.
