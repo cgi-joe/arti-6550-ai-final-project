@@ -103,6 +103,13 @@ wrapping when needed. A Linked Placement resets the search to the best pair.
 Each turn recomputes the Sides from current Links, including after evictions.
 A new Agent starts at the best current pair; Anchor Pair state is held in memory.
 
+`Agent(..., nudge="generic-verbs")` turns on a Nudge (`prompts.NUDGES`): on a Stuck
+turn, the one that advances the Anchor Pair, the Board state gets a `tip` saying that
+everyday verbs with many meanings (like set or take) can Link to many words.
+Regenerations in that turn keep it. A nudged Agent's turns
+record `nudge` (`true` or `false`); without a Nudge, the prompt and the turn have
+neither key.
+
 Each `turn` records the Anchor Pair, raw and normalized Candidates, intended
 Links, filter reasons, batch numbers, requested pick, selected word, output
 errors, regeneration, and per-call plus total LLM billing and latency.

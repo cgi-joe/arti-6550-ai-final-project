@@ -3,8 +3,9 @@
 A Player's settings are a TOML table: `generator` (a, b, c or J), optional
 `lam` and `tau` (V's λ and τ, for (c) and (J)), optional `model` (an OpenRouter
 model id in place of the config's) and `reasoning_effort` (low, medium or high;
-without it reasoning is off), and, in the Roster config, `kb` (its Knowledge Base
-condition, see `open_kb`).
+without it reasoning is off), an optional `nudge` (a tip its prompt shows on
+Stuck turns, see `prompts.NUDGES`) and, in the Roster config, `kb` (its Knowledge
+Base condition, see `open_kb`).
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ import httpx
 
 from linxicon_agent.agent.loop import Agent
 from linxicon_agent.agent.openrouter import OpenRouterClient
+from linxicon_agent.agent.prompts import NUDGES
 from linxicon_agent.agent.value import LAMBDA, TAU
 from linxicon_agent.jev.calibration import CalibrationMap
 from linxicon_agent.jev.client import JevClient
@@ -27,7 +29,7 @@ from linxicon_agent.jev.fit import map_path
 from linxicon_agent.kb.store import KnowledgeBase
 from linxicon_agent.runner.spend import SpendGuard
 
-SETTINGS = {"generator", "lam", "tau", "kb", "model", "reasoning_effort"}
+SETTINGS = {"generator", "lam", "tau", "kb", "model", "reasoning_effort", "nudge"}
 REASONING_EFFORTS = ("low", "medium", "high")
 PRACTICE_KB = ("practice-frozen", "practice-daily")  # start from Warm-up Checkpoint 25 (see run_train)
 PRACTICE_CHECKPOINT = 25
@@ -48,6 +50,8 @@ def check(settings: Mapping[str, Any]) -> None:
         raise ValueError(f"model must be an OpenRouter model id, not {settings['model']!r}")
     if "reasoning_effort" in settings and settings["reasoning_effort"] not in REASONING_EFFORTS:
         raise ValueError(f"reasoning_effort must be low, medium or high, not {settings['reasoning_effort']!r}")
+    if "nudge" in settings and settings["nudge"] not in tuple(NUDGES):  # a TOML list or table isn't hashable
+        raise ValueError(f"nudge must be {', '.join(sorted(NUDGES))}, not {settings['nudge']!r}")
 
 
 def manifest_fields(settings: Mapping[str, Any]) -> dict[str, Any]:
@@ -118,4 +122,4 @@ def agent(settings: Mapping[str, Any], *, model: str, guard: SpendGuard, tags: M
             jev = stack.enter_context(JevClient(transport=jev_transport, **hooks))
             calibration = CalibrationMap.load(map_path())
         yield Agent(llm, generator=settings["generator"], kb=kb, jev=jev, calibration=calibration,
-                    lam=settings.get("lam", LAMBDA), tau=settings.get("tau", TAU))
+                    lam=settings.get("lam", LAMBDA), tau=settings.get("tau", TAU), nudge=settings.get("nudge"))

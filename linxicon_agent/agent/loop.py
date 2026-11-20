@@ -9,7 +9,7 @@ from time import perf_counter
 from typing import Any
 
 from linxicon_agent.agent.openrouter import OpenRouterClient, OpenRouterError
-from linxicon_agent.agent.prompts import board_state, messages, output_schema, ranked_anchors
+from linxicon_agent.agent.prompts import NUDGES, board_state, messages, output_schema, ranked_anchors
 from linxicon_agent.agent.value import LAMBDA, TAU, side_p, value
 from linxicon_agent.env.environment import Environment, Game, Observation, Placement
 from linxicon_agent.env.rules import LINK_THRESHOLD, WORD_RE
@@ -64,9 +64,11 @@ class Agent:
     def __init__(self, client: OpenRouterClient, *, generator: str,
                  kb: KnowledgeBase | None = None, is_invalid: Callable[[str], bool] | None = None,
                  jev: JevClient | None = None, calibration: CalibrationMap | None = None,
-                 lam: float = LAMBDA, tau: float = TAU) -> None:
+                 lam: float = LAMBDA, tau: float = TAU, nudge: str | None = None) -> None:
         if generator not in ("a", "b", "c", "J"):
             raise ValueError(f"Unknown generator {generator!r}")
+        if nudge is not None and nudge not in NUDGES:
+            raise ValueError(f"Unknown nudge {nudge!r}")
         if generator == "J" and (jev is None or calibration is None):
             raise ValueError("Generator J needs a Jev client and a calibration map")
         if generator == "J" and calibration.model != jev.model:
@@ -75,6 +77,7 @@ class Agent:
         self.kb = kb or KnowledgeBase.off()
         self.is_invalid = is_invalid or (self.kb.is_invalid if self.kb.enabled else None)
         self.jev, self.calibration, self.lam, self.tau = jev, calibration, lam, tau
+        self.nudge = nudge
         self.reset()
 
     def reset(self) -> None:
@@ -143,6 +146,7 @@ class Agent:
         if obs.placements_used == 0:
             self.reset()
         new = obs.placements[self._last_placement:]
+        stuck = False  # a Stuck turn: 2 Placements without a new Link, so move on to the next Anchor Pair
         if self._anchor not in identities or any(p.outcome == "linked" for p in new):
             index, self._stagnant = 0, 0
         else:
@@ -150,7 +154,7 @@ class Agent:
             index = identities.index(self._anchor)
             if self._stagnant >= 2:
                 index = (index + 1) % len(pairs)
-                self._stagnant = 0
+                self._stagnant, stuck = 0, True
         anchor = pairs[index]
         self._anchor = identities[index]
         self._last_placement = obs.placements_used
@@ -158,6 +162,9 @@ class Agent:
         hints = self.kb.hints(obs) if self.kb.enabled else None
         if hints is not None:
             state["knowledge_base"] = hints.prompt()
+        nudged = self.nudge is not None and stuck
+        if nudged:
+            state["tip"] = NUDGES[self.nudge]
         prompt = messages(state, self.generator)
         candidates = []
         calls = []
@@ -264,6 +271,7 @@ class Agent:
                        requested_pick=requested_pick, selection_reason=selection_reason,
                        kb_hints=hints.prompt() if hints is not None else None,
                        kb_hint=hints.kind_of(selected) if hints is not None and selected else None,
+                       **({"nudge": nudged} if self.nudge is not None else {}),  # Roster Traces stay unchanged
                        attempts=attempts,
                        regenerated=batch >= 1,
                        llm={**usage, "calls": calls, "usage_complete": usage_complete,
