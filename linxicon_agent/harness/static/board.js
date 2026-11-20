@@ -1,11 +1,12 @@
 "use strict";
 
-// Shared by the viewer, the control panel and play: helpers, the Board render and its export.
+// Shared by the viewer, compare, the control panel and play: helpers, the Board render and its export.
 
 const $ = (id) => document.getElementById(id);
 const text = (id, value) => { $(id).textContent = value; };
 const number = (value) => typeof value === "number" ? value.toFixed(3) : "—";
 const statusName = (status) => ({won: "Won", "budget-lost": "Budget used", "game-cap-lost": "Board full", in_progress: "Unfinished"}[status] || status);
+const playerTypeName = (type) => ({human:"Human",a:"(a) Single Candidate",b:"(b) Choose from Candidates",c:"(c) Self-scored",J:"(J) Jev-scored"}[type] || "Unknown type");
 
 function element(tag, value, className) {
   const node = document.createElement(tag);
@@ -24,8 +25,7 @@ async function api(path, body) {
 
 // The pages' shared navigation; the operator pages exist only under `harness`.
 function showNav(operator) {
-  const nav = $("nav");
-  if (nav) nav.hidden = !operator;
+  for (const link of document.querySelectorAll("#nav [data-operator]")) link.hidden = !operator;
 }
 
 
@@ -174,7 +174,8 @@ function renderBoard(svg, frame, tl, br) {
     const source=byWord.get(a), dest=byWord.get(b);
     if (!source || !dest) return;
     const inChain=chainLinks.has([a,b].sort().join("|"));
-    const gradientId = `board-link-${gradients.children.length}`;
+    // Prefixed with the SVG's id: several Boards can share one page (compare).
+    const gradientId = `${svg.id || "board"}-link-${gradients.children.length}`;
     const gradient = svgNode("linearGradient", {id:gradientId,gradientUnits:"userSpaceOnUse",x1:source.x,y1:source.y,x2:dest.x,y2:dest.y});
     gradient.append(svgNode("stop", {offset:"0%","stop-color":color(a)}), svgNode("stop", {offset:"100%","stop-color":color(b)}));
     gradients.append(gradient);

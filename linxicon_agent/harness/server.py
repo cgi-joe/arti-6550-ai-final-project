@@ -1,4 +1,4 @@
-"""Local HTML harness: the Trace viewer, and with `harness` also the control panel and play.
+"""Local HTML harness: the Trace viewer and compare, and with `harness` also the control panel and play.
 
 `uv run browse-games` serves the read-only viewer. `uv run harness` adds the
 control panel (operator commands) and browser play (see `operator.py`).
@@ -26,7 +26,8 @@ from linxicon_agent.trace.trace import board_at
 
 STATIC = Path(__file__).with_name("static")
 MIME = {".html": "text/html", ".js": "text/javascript", ".css": "text/css"}
-VIEWER_FILES = {"/": "index.html", "/app.js": "app.js", "/board.js": "board.js", "/style.css": "style.css"}
+VIEWER_FILES = {"/": "index.html", "/app.js": "app.js", "/board.js": "board.js", "/style.css": "style.css",
+                "/compare": "compare.html", "/compare.js": "compare.js"}
 OPERATOR_FILES = {"/control": "control.html", "/control.js": "control.js", "/play": "play.html", "/play.js": "play.js"}
 
 
@@ -64,6 +65,19 @@ class TraceStore:
         self.runs = runs.resolve()
 
     def read(self, trace_id: str) -> list[dict[str, Any]]:
+        events, path = self._parse(trace_id)
+        start = next(e for e in events if e["event"] == "game_start")
+        relative = path.relative_to(self.runs)
+        if start["game"]["type"] == "daily" and relative.parts[0] != "dry-run":
+            human = start["player"] == "human" and path.parent.name == "human"
+            marked = (relative.parts[0] == "daily" and len(relative.parts) == 4
+                      and (path.parent.parent / "human_done").is_file())
+            if not human and not marked:
+                raise PermissionError("Daily agent results are hidden until --human-done")
+        return events
+
+    def _parse(self, trace_id: str) -> tuple[list[dict[str, Any]], Path]:
+        """A Trace's events before the Daily visibility check: outside `read`, use only the pair."""
         path = (self.runs / trace_id).resolve()
         if not path.is_relative_to(self.runs) or path.name != "trace.jsonl":
             raise FileNotFoundError("Trace not found")
@@ -83,17 +97,9 @@ class TraceStore:
             if not isinstance(event, dict) or "event" not in event:
                 raise ValueError("Trace contains an invalid event")
             events.append(event)
-        start = next((e for e in events if e["event"] == "game_start"), None)
-        if start is None:
+        if not any(e["event"] == "game_start" for e in events):
             raise ValueError("Trace has no game_start yet")
-        relative = path.relative_to(self.runs)
-        if start["game"]["type"] == "daily" and relative.parts[0] != "dry-run":
-            human = start["player"] == "human" and path.parent.name == "human"
-            marked = (relative.parts[0] == "daily" and len(relative.parts) == 4
-                      and (path.parent.parent / "human_done").is_file())
-            if not human and not marked:
-                raise PermissionError("Daily agent results are hidden until --human-done")
-        return events
+        return events, path
 
     def list_games(self) -> dict[str, Any]:
         games, hidden, unreadable = [], 0, 0
@@ -108,6 +114,26 @@ class TraceStore:
                 unreadable += 1
         games.sort(key=lambda g: (g["started_at"], g["id"]), reverse=True)
         return {"games": games, "hidden": hidden, "unreadable": unreadable}
+
+    def compare(self, game_type: str, tl: str, br: str) -> dict[str, Any]:
+        """Every visible Game of one pair (game type or dry run, start and target words), replayed side by side."""
+        games, hidden = [], 0
+        for path in self.runs.rglob("trace.jsonl"):
+            trace_id = path.relative_to(self.runs).as_posix()
+            try:
+                events, _ = self._parse(trace_id)
+                start = next(e for e in events if e["event"] == "game_start")
+                # Dry runs are their own game type, as in the viewer's filter.
+                kind = "dry-run" if trace_id.startswith("dry-run/") else start["game"]["type"]
+                if (kind, start["tl"], start["br"]) != (game_type, tl, br):
+                    continue
+                games.append(self.replay(trace_id))
+            except PermissionError:
+                hidden += 1
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+        games.sort(key=lambda g: (g["game"]["started_at"], g["game"]["id"]))
+        return {"type": game_type, "tl": tl, "br": br, "games": games, "hidden": hidden}
 
     def player_type(self, trace_id: str, events: list[dict[str, Any]]) -> str:
         start = next(e for e in events if e["event"] == "game_start")
@@ -207,6 +233,10 @@ def make_server(runs: Path, port: int = 8765, *, operator: Operator | None = Non
                 elif url.path == "/api/replay":
                     trace_id = parse_qs(url.query).get("id", [""])[0]
                     self.send_json(store.replay(trace_id))
+                elif url.path == "/api/compare":
+                    query = parse_qs(url.query)
+                    pair = (query.get(key, [""])[0] for key in ("type", "tl", "br"))
+                    self.send_json(store.compare(*pair))
                 elif operator and url.path in ("/api/status", "/api/play"):
                     self.send_json(operator.get(url.path))
                 elif url.path in files:
