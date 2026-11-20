@@ -1,0 +1,5 @@
+# Lessons trial (docs/lessons-trial.md): (b) plays on Haiku 5.5, Sonnet 5.5 writes its Lessons. Tells a null
+# result for lessons-b-haiku apart from a weak writer. Sonnet 5.5's endpoints refuse reasoning off.
+fork = "b"
+lessons_writer = "anthropic/claude-sonnet-5.5"
+lessons_writer_effort = "low"

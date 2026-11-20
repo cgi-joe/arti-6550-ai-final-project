@@ -110,6 +110,13 @@ Regenerations in that turn keep it. A nudged Agent's turns
 record `nudge` (`true` or `false`); without a Nudge, the prompt and the turn have
 neither key.
 
+`Agent(..., lessons=book.lessons)` shows a book of Lessons (`kb.lessons.render`) in the
+system prompt after the rules card, on every request, regenerations included. The
+Agent's `lessons` may change between Games (run-trial `--lessons learn` sets it after
+each writer call). With lessons on, each turn records `lessons`, the ids in its
+prompt. An empty book leaves the prompt as it is without lessons. With `lessons=None`
+(the default) the prompt and the turn are unchanged.
+
 Each `turn` records the Anchor Pair, raw and normalized Candidates, intended
 Links, filter reasons, batch numbers, requested pick, selected word, output
 errors, regeneration, and per-call plus total LLM billing and latency.

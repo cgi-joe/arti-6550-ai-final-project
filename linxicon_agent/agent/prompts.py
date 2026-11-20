@@ -80,12 +80,13 @@ def output_schema(generator: str) -> dict[str, Any]:
             "properties": properties, "required": list(properties)}
 
 
-def messages(state: dict[str, Any], generator: str) -> list[dict[str, str]]:
+def messages(state: dict[str, Any], generator: str, lessons: str = "") -> list[dict[str, str]]:
+    """`lessons`: a Lessons block (`kb.lessons.render`) that follows the rules card; empty for none."""
     instruction = {"a": "Propose 1 Candidate.",
                    "b": "Propose 10 Candidates and choose one by putting its word in pick.",
                    "c": "Propose 10 Candidates. For each, give p_start and p_target: the probability that it Links "
                          "to at least one Start Side word, and to at least one Target Side word.",
                    "J": "Propose 10 Candidates."}[generator]
-    return [{"role": "system", "content": RULES},
+    return [{"role": "system", "content": RULES + (f"\n\n{lessons}" if lessons else "")},
             {"role": "user", "content": json.dumps(state) + "\n" + instruction
              + " Include intended_links (Board words) for every Candidate."}]

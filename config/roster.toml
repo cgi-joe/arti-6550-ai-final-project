@@ -9,7 +9,7 @@ rate = 2.5  # linxicon.com requests per second, all Players together
 [spend]
 cap_usd = 25.0      # the evaluation budget; counts every Roster line already in runs/ledger.jsonl
 reserve_usd = 0.01  # held per OpenRouter call until its real cost is known
-trial_cap_usd = 5.0 # run-trial's own cap (audits included); counts only trial lines
+trial_cap_usd = 10.0 # run-trial's own cap (audits included); counts only trial lines
 
 [players.a]
 generator = "a"
