@@ -1,6 +1,6 @@
 # Generic-verb probe
 
-Which words can Link with many unrelated words, and do the agents ever try them? An offline probe from 2026-11-19, written up for S13 ([#27](https://github.com/cgi-joe/linxicon_agent/issues/27)) to cite. It led to the generic-verb [Nudge](../CONTEXT.md) and its Trial Agents (`trials/nudge-*.toml`), which have not played yet.
+Which words can Link with many unrelated words, and do the agents ever try them? An offline probe from 2026-11-19, written up for S13 ([#27](https://github.com/cgi-joe/linxicon_agent/issues/27)) to cite. It led to the generic-verb [Nudge](../CONTEXT.md) and its Trial Agents (`trials/nudge-*.toml`). Their evaluation on 2026-11-20 found the agents ignore the tip ([Evaluation](#evaluation-2026-11-20)).
 
 The scripts and their output are in `runs/kb-analysis/` in the main checkout (`runs/` is not committed). Each one takes the runs directory as its argument:
 
@@ -47,9 +47,9 @@ The tip is general knowledge any human player has (spec §1). Nothing from the O
 | `trials/nudge-J.toml` | `J-off` | on |
 | `trials/nudge-J-baseline.toml` | `J-off` | off |
 
-## Proposed evaluation (not run; waits for Joe's go-ahead)
+## Evaluation design
 
-**Recommended:** a paired comparison on a fresh pair set with the KB off. 20 pairs × 4 Trial Agents = 80 Games. At Practice-eval's cost of about $0.008 per (c)-off Game and $0.010 per (J)-off Game, that comes to about $0.75 against the $5 trial cap, which had $1.58 spent in total as of 2026-11-19. Don't run it while `run-daily` runs.
+**Run (see below):** a paired comparison on a fresh pair set with the KB off. 20 pairs × 4 Trial Agents = 80 Games. At Practice-eval's cost of about $0.008 per (c)-off Game and $0.010 per (J)-off Game, that comes to about $0.75 against the $5 trial cap, which had $1.58 spent in total as of 2026-11-19. Don't run it while `run-daily` runs.
 
 ```bash
 uv run record-pairs --set nudge --n 20     # places nothing
@@ -68,3 +68,24 @@ done
 - how often the placed word was an everyday verb
 
 A baseline Trace has no `nudge` flag. Its Stuck turns are the ones where the Placements since the last Linked one (or since the Game's start) number 2, 4, 6, …
+
+## Evaluation (2026-11-20)
+
+The recommended design ran as written, on the 20-pair set `runs/pairs/nudge`, with the KB off. It was 80 Games for $0.66. Logs are in `runs/nudge-logs/` and the script is `runs/nudge-analysis/report.py` (`python3 -I runs/nudge-analysis/report.py runs`). Results were posted to [#27](https://github.com/cgi-joe/linxicon_agent/issues/27#issuecomment-7050999087).
+
+| Trial Agent | Won | Mean Placements (loss = 48) | Median |
+|---|---|---|---|
+| nudge-c | 20/20 | 9.8 | 8.5 |
+| nudge-c-baseline | 19/20 | 12.2 | 10 |
+| nudge-J | 20/20 | 12.2 | 10.5 |
+| nudge-J-baseline | 19/20 | 12.8 | 9.5 |
+
+- **Paired, Nudge minus baseline:**
+  - (c): fewer Placements on 10 pairs, more on 7, tied on 3. Mean −2.3, Wilcoxon p = 0.23.
+  - (J): same split, 10 / 7 / 3. Mean −0.6, p = 0.83.
+  - Each baseline lost the same pair (surprised/administrator). That one loss accounts for most of (c)'s difference.
+- **The tip was ignored.** On the 14 nudged turns, the agents proposed 220 Candidates. None was an everyday verb, and none was placed. Across all 80 Games the probe's verbs were placed twice, both on turns without the Nudge.
+- **Stuck turns are rare:** 5–12 per 20 Games, 3–5% of turns.
+- **The baseline Stuck turns can be trusted:** the reconstruction rule above matched the nudge flag on all 441 nudged-arm turns.
+
+**Conclusion:** a one-line prompt tip doesn't change what Haiku proposes, so the differences in the table are run-to-run noise. Using the verbs would take a change to Candidate generation, such as adding them to the list on Stuck turns. That is not planned.
