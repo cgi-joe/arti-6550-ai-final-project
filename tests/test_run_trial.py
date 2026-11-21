@@ -293,6 +293,7 @@ def test_an_allowed_daily_audit_is_tagged_and_listed_in_the_audit_register(lab):
     [trace] = run_dir.glob("*/trace.jsonl")
     start = read_trace(trace)[0]
     assert start["game"]["type"] == "daily" and start["audit"] is True and start["trial"] is True
+    assert start["daily"] == 1010  # what un-hides it once Daily #1010 is human_done (viewer, compare, report)
     register = (lab / "runs" / "audits.md").read_text()
     [row] = [x for x in register.splitlines() if "reproduce a RulesMismatch" in x]
     stamp = run_dir.name  # the run's UTC start, YYYYMMDDTHHMMSSZ

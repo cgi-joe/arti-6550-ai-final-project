@@ -270,6 +270,19 @@ jq -s 'map(select(.trial) | .cost_usd) | add' runs/ledger.jsonl         # trial 
 jq -s 'group_by(.run) | map({run: .[0].run, usd: (map(.cost_usd) | add)})' runs/ledger.jsonl   # by run
 ```
 
+## Report tables (`report`)
+
+Builds the report's table artifacts (spec §7) from the Traces. It only reads `runs/` and calls no API, so it is safe at any time, including mid-window on partial data.
+
+```bash
+uv run report                                  # writes runs/report/report.md and one CSV per table
+uv run report --out /tmp/report --include-trials
+```
+
+- Tables: 1 generator ladder (Daily and Practice-eval, with paired rungs and each agent vs the human), 2 KB grid (Daily), 3 (c) vs (J) matched, 4 KB effect by hint kind, 5 cost and latency. The last section lists every audit run and the audit register.
+- Counted: Games that ended (`game_end`, or stopped by `CandidateExhausted`, which counts as unsolved at 48). Games cut short by an infrastructure incident, dry runs, and Daily agent Games without that Daily's `human_done` are left out. Trial and audit Games are left out unless `--include-trials`.
+- Paired tests use the Dailies or pairs both Players played: exact McNemar on solves, exact Wilcoxon signed-rank on Placements (unsolved at 48), each with a 95% CI on the difference.
+
 ## Smoke test
 
 Checks the Linxicon adapter against the live site (spec §3) on Practice Games only. It never touches the Daily. Results go in [`smoke-test.md`](smoke-test.md).

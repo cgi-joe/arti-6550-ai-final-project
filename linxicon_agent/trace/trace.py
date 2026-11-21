@@ -74,6 +74,26 @@ def stopped(events: list[dict[str, Any]]) -> bool:
     return bool(events) and events[-1]["event"] == "incident" and events[-1].get("error_type") == "CandidateExhausted"
 
 
+def daily_id(relative: Path, start: dict[str, Any]) -> str | None:
+    """The Daily a Daily Game played: from its path (`daily/<id>/<player>/`) or, for a trial, its `daily` tag."""
+    if start["game"]["type"] != "daily":
+        return None
+    if relative.parts[0] == "daily" and len(relative.parts) == 4:
+        return relative.parts[1]
+    return str(start["daily"]) if start.get("daily") is not None else None
+
+
+def daily_hidden(runs: Path, relative: Path, start: dict[str, Any]) -> bool:
+    """Whether a Trace at `runs/relative` is an agent's Daily Game still hidden: until that Daily's `human_done`
+    marker exists (spec §7). The human's own Game and dry runs never are."""
+    if start["game"]["type"] != "daily" or relative.parts[0] == "dry-run":
+        return False
+    if start["player"] == "human" and relative.parent.name == "human":
+        return False
+    day = daily_id(relative, start)
+    return day is None or not (runs / "daily" / day / "human_done").is_file()
+
+
 def placements(events: list[dict[str, Any]]) -> list[Placement]:
     """The Placements a Trace records, in order (what `resume` needs)."""
     return [Placement(e["n"], e["word"], e["outcome"], e["reason"], tuple((w, s) for w, s in e["scores"]))
