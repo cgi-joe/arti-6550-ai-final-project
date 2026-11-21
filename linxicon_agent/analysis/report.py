@@ -1,0 +1,236 @@
+"""`report`: the report's table artifacts (spec §7), as Markdown plus one CSV per table.
+
+    uv run report [--runs runs] [--out runs/report] [--include-trials]
+
+1. Generator ladder, on Daily and Practice-eval; 2. KB grid (Daily); 3. (c) vs (J), matched;
+4. KB effect by hint kind; 5. cost and latency. Trial and audit Games are left out unless
+`--include-trials`; every audit run is listed either way. It runs on partial data: a Player or
+Daily that hasn't played yet is simply absent, and paired tests use the units both Players share.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import re
+import statistics
+from collections import defaultdict
+from collections.abc import Iterable
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from linxicon_agent.analysis.games import GameRecord, load_games
+from linxicon_agent.analysis.stats import paired_placements, paired_solves, wilson
+
+LADDER = ["a", "b", "c-off", "J-off"]
+KB_CONDITIONS = {"off": "off", "daily": "Daily-learned", "practice": "Practice-frozen",
+                 "practice-daily": "Practice + Daily"}
+CHECKPOINTS = [5, 10, 20, 25, 50, 75, 100]
+FILTER_REASONS = ["on_board", "refused", "duplicate", "format", "kb_invalid"]
+GROUP_ORDER = ["daily", "practice-eval", "practice-train"]
+
+Row = dict[str, Any]
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="report", description=__doc__.split("\n\n")[0])
+    parser.add_argument("--runs", type=Path, default=Path("runs"))
+    parser.add_argument("--out", type=Path, default=Path("runs/report"))
+    parser.add_argument("--include-trials", action="store_true", help="count trial and audit Games too")
+    args = parser.parse_args(argv)
+    games = load_games(args.runs, include_trials=args.include_trials)
+    audits = [g for g in load_games(args.runs, include_trials=True) if g.audit]
+    write_report(games, audits, args.runs, args.out)
+    print(f"Wrote {args.out / 'report.md'} from {len(games)} Games")
+    return 0
+
+
+def by_player(games: Iterable[GameRecord], group: str) -> dict[str, dict[Any, GameRecord]]:
+    """A group's Games by Player, then by unit (the Daily or the pair)."""
+    out: dict[str, dict[Any, GameRecord]] = defaultdict(dict)
+    for g in games:
+        if g.group == group:
+            out[g.player][g.unit] = g
+    return out
+
+
+def summary_row(group: str, player: str, games: list[GameRecord]) -> Row:
+    solved = [g for g in games if g.solved]
+    rate = wilson(len(solved), len(games))
+    return {"group": group, "player": player, "games": len(games), "won": len(solved),
+            "budget_lost": sum(g.outcome == "budget-lost" for g in games),
+            "game_cap_lost": sum(g.outcome == "game-cap-lost" for g in games),
+            "stopped": sum(g.outcome == "stopped" for g in games),
+            "solve_rate": rate[0], "solve_low": rate[1], "solve_high": rate[2],
+            "placements_solved": mean(g.placements for g in solved),
+            "placements_all": mean(g.placements_or_48 for g in games),
+            "placements_median": statistics.median(g.placements_or_48 for g in games),
+            "chain": mean(g.chain for g in solved)}
+
+
+def summary_rows(group: str, players: dict[str, dict[Any, GameRecord]], order: list[str]) -> list[Row]:
+    return [summary_row(group, p, list(players[p].values())) for p in order if p in players]
+
+
+def paired_row(group: str, a: str, b: str, players: dict[str, dict[Any, GameRecord]]) -> Row | None:
+    """A − B on the units both played (negative Placements: A did better)."""
+    if a not in players or b not in players:
+        return None
+    ga, gb = players[a], players[b]
+    solves = paired_solves({u: g.solved for u, g in ga.items()}, {u: g.solved for u, g in gb.items()})
+    places = paired_placements({u: g.placements_or_48 for u, g in ga.items()},
+                               {u: g.placements_or_48 for u, g in gb.items()})
+    if not places.n:
+        return None
+    return {"group": group, "a": a, "b": b, "units": places.n,
+            "solve_diff": solves.diff, "solve_low": solves.low, "solve_high": solves.high,
+            "only_a": solves.only_a, "only_b": solves.only_b, "mcnemar_p": solves.p,
+            "placements_diff": places.mean_diff, "placements_low": places.low, "placements_high": places.high,
+            "fewer": places.fewer, "more": places.more, "tied": places.tied, "wilcoxon_p": places.p}
+
+
+def paired_rows(group: str, pairs: Iterable[tuple[str, str]], players: dict[str, dict[Any, GameRecord]]) -> list[Row]:
+    return [r for a, b in pairs if (r := paired_row(group, a, b, players))]
+
+
+def hint_row(group: str, player: str, games: list[GameRecord]) -> Row:
+    placed = [x for g in games for x in g.hinted]
+    hinted = [x for x in placed if x[0]]
+    other = [x for x in placed if not x[0]]
+    return {"group": group, "player": player, "games": len(games), "placements": len(placed),
+            "hinted": len(hinted), **{k: sum(x[0] == k for x in hinted) for k in ("bridge", "partner", "hub")},
+            "hinted_share": len(hinted) / len(placed) if placed else None,
+            "hinted_link_rate": mean(x[1] == "linked" for x in hinted),
+            "other_link_rate": mean(x[1] == "linked" for x in other)}
+
+
+def cost_row(group: str, player: str, games: list[GameRecord]) -> Row:
+    n, placements = len(games), sum(g.placements for g in games)
+    usd = sum(g.llm_usd + g.jev_usd for g in games)
+    turns, candidates = sum(g.turns for g in games), sum(g.candidates for g in games)
+    filtered = {r: sum(g.filtered[r] for g in games) for r in FILTER_REASONS}
+    return {"group": group, "player": player, "games": n,
+            "llm_usd_per_game": sum(g.llm_usd for g in games) / n, "jev_usd_per_game": sum(g.jev_usd for g in games) / n,
+            "usd_per_game": usd / n, "usd_per_placement": usd / placements if placements else None,
+            "seconds_median": statistics.median(g.seconds for g in games),
+            "llm_seconds_per_turn": sum(g.llm_seconds for g in games) / turns if turns else None,
+            "candidates": candidates,
+            "filtered_share": sum(filtered.values()) / candidates if candidates else None,
+            **{f"filtered_{r}": filtered[r] / candidates if candidates else None for r in FILTER_REASONS}}
+
+
+def groups(games: Iterable[GameRecord]) -> list[str]:
+    present = {g.group for g in games}
+    return [g for g in GROUP_ORDER if g in present] + sorted(present - set(GROUP_ORDER))
+
+
+def tables(games: list[GameRecord]) -> list[tuple[str, str, list[Row], str]]:
+    """(artifact heading, CSV name, rows, note) in report order."""
+    daily, evals = by_player(games, "daily"), by_player(games, "practice-eval")
+    rungs = list(zip(LADDER[1:], LADDER, strict=False))
+    kb_players = [f"{gen}-{c}" for gen in ("c", "J") for c in KB_CONDITIONS]
+    c_vs_j = ([("daily", f"c-{c}", f"J-{c}") for c in KB_CONDITIONS]
+              + [("practice-eval", "c-off", "J-off")]
+              + [("practice-eval", f"c-cp{n}", f"J-cp{n}") for n in CHECKPOINTS])
+    hints, costs = [], []
+    for group in groups(games):
+        players = by_player(games, group)
+        for player in sorted(players, key=natural):
+            played = list(players[player].values())
+            if any(g.kb for g in played):
+                hints.append(hint_row(group, player, played))
+            if player != "human":
+                costs.append(cost_row(group, player, played))
+    return [
+        ("1. Generator ladder: Daily", "1-ladder-daily", summary_rows("daily", daily, LADDER + ["human"]), ""),
+        ("1. Generator ladder: Daily, paired", "1-ladder-daily-paired",
+         paired_rows("daily", rungs + [(p, "human") for p in LADDER], daily),
+         "A − B on the Dailies both played. Negative Placements: A used fewer."),
+        ("1. Generator ladder: Practice-eval", "1-ladder-practice-eval",
+         summary_rows("practice-eval", evals, LADDER), ""),
+        ("1. Generator ladder: Practice-eval, paired", "1-ladder-practice-eval-paired",
+         paired_rows("practice-eval", rungs, evals), "A − B on the pairs both played."),
+        ("2. KB grid (Daily)", "2-kb-grid", summary_rows("daily", daily, kb_players),
+         "Players: generator-condition; " + ", ".join(f"`{k}` = {v}" for k, v in KB_CONDITIONS.items()) + "."),
+        ("2. KB grid (Daily), each condition vs off", "2-kb-grid-paired",
+         paired_rows("daily", [(f"{gen}-{c}", f"{gen}-off") for gen in ("c", "J") for c in list(KB_CONDITIONS)[1:]],
+                     daily), ""),
+        ("3. (c) vs (J), matched", "3-c-vs-J",
+         [r for group, a, b in c_vs_j if (r := paired_row(group, a, b, by_player(games, group)))],
+         "(c) − (J) on the units both played, per KB condition (Daily) and per Checkpoint (Practice-eval)."),
+        ("4. KB effect by hint kind", "4-kb-hints", hints,
+         "Placements whose turn took a KB hint, by kind, and their link rate against the Player's other Placements."),
+        ("5. Cost and latency (agents)", "5-cost", costs,
+         "Per Game: OpenRouter cost (LLM and Jev) and wall time. `filtered_*`: share of Candidates filtered, by reason."),
+    ]
+
+
+def write_report(games: list[GameRecord], audits: list[GameRecord], runs: Path, out: Path) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    lines = ["# Linxicon agent: report tables", "",
+             (f"Generated {datetime.now(UTC).isoformat(timespec='seconds')} from `{runs}`: {len(games)} scored Games "
+             f"({', '.join(f'{g}: {sum(x.group == g for x in games)}' for g in groups(games))}). "
+             "Unsolved Games count at 48 Placements in `placements_all`; a stopped Game is unsolved. "
+             "Paired tests: exact McNemar for solves, exact Wilcoxon signed-rank for Placements, "
+             "with 95% CIs on the differences."), ""]
+    for heading, name, rows, note in tables(games):
+        write_csv(out / f"{name}.csv", rows)
+        lines += [f"## {heading}", ""] + ([note, ""] if note else []) + markdown(rows) + [""]
+    lines += ["## Audit runs", ""] + audit_lines(audits, runs)
+    (out / "report.md").write_text("\n".join(lines) + "\n")
+
+
+def audit_lines(audits: list[GameRecord], runs: Path) -> list[str]:
+    run_dirs: dict[str, int] = defaultdict(int)
+    for g in audits:
+        run_dirs[g.id.rsplit("/", 2)[0]] += 1
+    lines = [f"- `{d}`: {n} Games" for d, n in sorted(run_dirs.items())] or ["No audit Games in the Traces."]
+    register = runs / "audits.md"
+    if register.is_file():
+        lines += ["", "The audit register (`audits.md`):", "", register.read_text().rstrip()]
+    return lines + [""]
+
+
+def natural(name: str) -> list[Any]:
+    """Sort key putting c-cp5 before c-cp10 before c-cp100."""
+    return [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", name)]
+
+
+def mean(xs: Iterable[float]) -> float | None:
+    xs = list(xs)
+    return sum(xs) / len(xs) if xs else None
+
+
+def write_csv(path: Path, rows: list[Row]) -> None:
+    with path.open("w", newline="") as f:
+        if not rows:
+            return
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows({k: round(v, 6) if isinstance(v, float) else ("" if v is None else v)
+                          for k, v in r.items()} for r in rows)
+
+
+def cell(key: str, v: Any) -> str:
+    if v is None:
+        return "–"
+    if isinstance(v, float):
+        if "usd" in key:
+            return f"{v:.4f}"
+        if key.endswith("_p") or "rate" in key or "share" in key or key.startswith(("solve", "filtered")):
+            return f"{v:.3f}"
+        return f"{v:.1f}"
+    return str(v)
+
+
+def markdown(rows: list[Row]) -> list[str]:
+    if not rows:
+        return ["No Games yet."]
+    keys = [k for k in rows[0] if k != "group" or len({r["group"] for r in rows}) > 1]
+    return (["| " + " | ".join(keys) + " |", "|" + "---|" * len(keys)]
+            + ["| " + " | ".join(cell(k, r[k]) for k in keys) + " |" for r in rows])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
