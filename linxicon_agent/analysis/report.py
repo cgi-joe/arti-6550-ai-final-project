@@ -1,9 +1,10 @@
-"""`report`: the report's table artifacts (spec §7), as Markdown plus one CSV per table.
+"""`report`: the report's 8 artifacts (spec §7), as Markdown plus one CSV per table and figure.
 
-    uv run report [--runs runs] [--out runs/report] [--include-trials]
+    uv run report [--runs runs] [--out runs/report] [--include-trials] [--boards 6]
 
 1. Generator ladder, on Daily and Practice-eval; 2. KB grid (Daily); 3. (c) vs (J), matched;
-4. KB effect by hint kind; 5. cost and latency. Trial and audit Games are left out unless
+4. KB effect by hint kind; 5. cost and latency; 6. learning curves (warm-up and Dailies);
+7. failure cases with Board renders (`--boards`, 0 for none); 8. calibration (figures in `figures`). Trial and audit Games are left out unless
 `--include-trials`; every audit run is listed either way. It runs on partial data: a Player or
 Daily that hasn't played yet is simply absent, and paired tests use the units both Players share.
 """
@@ -20,13 +21,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from linxicon_agent.analysis.games import GameRecord, load_games
+from linxicon_agent.analysis import figures
+from linxicon_agent.analysis.games import KB_CONDITIONS, GameRecord, load_games
 from linxicon_agent.analysis.stats import paired_placements, paired_solves, wilson
 from linxicon_agent.runner.run_train import CHECKPOINTS
 
 LADDER = ["a", "b", "c-off", "J-off"]
-KB_CONDITIONS = {"off": "off", "daily": "Daily-learned", "practice": "Practice-frozen",
-                 "practice-daily": "Practice + Daily"}
 FILTER_REASONS = ["on_board", "refused", "duplicate", "format", "kb_invalid"]
 GROUP_ORDER = ["daily", "practice-eval", "practice-train"]
 
@@ -38,10 +38,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--runs", type=Path, default=Path("runs"))
     parser.add_argument("--out", type=Path, default=Path("runs/report"))
     parser.add_argument("--include-trials", action="store_true", help="count trial and audit Games too")
+    parser.add_argument("--boards", type=int, default=6, help="failure cases to render (0: none)")
     args = parser.parse_args(argv)
     games = load_games(args.runs, include_trials=args.include_trials)
     audits = [g for g in load_games(args.runs, include_trials=True) if g.audit]
-    write_report(games, audits, args.runs, args.out)
+    write_report(games, audits, args.runs, args.out, boards=args.boards)
     print(f"Wrote {args.out / 'report.md'} from {len(games)} Games")
     return 0
 
@@ -177,7 +178,7 @@ def tables(games: list[GameRecord]) -> list[tuple[str, str, list[Row], str]]:
     ]
 
 
-def write_report(games: list[GameRecord], audits: list[GameRecord], runs: Path, out: Path) -> None:
+def write_report(games: list[GameRecord], audits: list[GameRecord], runs: Path, out: Path, *, boards: int = 6) -> None:
     out.mkdir(parents=True, exist_ok=True)
     lines = ["# Linxicon agent: report tables", "",
              (f"Generated {datetime.now(UTC).isoformat(timespec='seconds')} from `{runs}`: {len(games)} scored Games "
@@ -188,6 +189,10 @@ def write_report(games: list[GameRecord], audits: list[GameRecord], runs: Path, 
     for heading, name, rows, note in tables(games):
         write_csv(out / f"{name}.csv", rows)
         lines += [f"## {heading}", ""] + ([note, ""] if note else []) + markdown(rows) + [""]
+    for heading, name, rows, note, images in figures.artifacts(games, runs, out, boards):
+        write_csv(out / f"{name}.csv", rows)
+        lines += [f"## {heading}", "", note, ""] + [f"![{name}]({image})" for image in images] + [""]
+        lines += ["<details><summary>Table</summary>", ""] + markdown(rows) + ["", "</details>", ""]
     lines += ["## Audit runs", ""] + audit_lines(audits, runs)
     (out / "report.md").write_text("\n".join(lines) + "\n")
 
