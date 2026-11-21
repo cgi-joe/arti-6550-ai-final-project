@@ -22,7 +22,7 @@ from linxicon_agent.harness.operator import (
     commands,
     daily_status,
 )
-from linxicon_agent.trace.trace import board_at
+from linxicon_agent.trace.trace import board_at, daily_hidden
 
 STATIC = Path(__file__).with_name("static")
 MIME = {".html": "text/html", ".js": "text/javascript", ".css": "text/css"}
@@ -67,13 +67,8 @@ class TraceStore:
     def read(self, trace_id: str) -> list[dict[str, Any]]:
         events, path = self._parse(trace_id)
         start = next(e for e in events if e["event"] == "game_start")
-        relative = path.relative_to(self.runs)
-        if start["game"]["type"] == "daily" and relative.parts[0] != "dry-run":
-            human = start["player"] == "human" and path.parent.name == "human"
-            marked = (relative.parts[0] == "daily" and len(relative.parts) == 4
-                      and (path.parent.parent / "human_done").is_file())
-            if not human and not marked:
-                raise PermissionError("Daily agent results are hidden until --human-done")
+        if daily_hidden(self.runs, path.relative_to(self.runs), start):
+            raise PermissionError("Daily agent results are hidden until --human-done")
         return events
 
     def _parse(self, trace_id: str) -> tuple[list[dict[str, Any]], Path]:

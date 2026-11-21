@@ -23,7 +23,7 @@ def write_game(runs, rel, *, player, tl="hot", br="cold", game_type="practice", 
     path.parent.mkdir(parents=True, exist_ok=True)
     events = [{"event": "game_start", "at": T0, "player": player,
                "game": {"type": game_type, "pair": None if game_type == "daily" else [tl, br]},
-               "tl": tl, "br": br, "budget": 48, **tags}]
+               "tl": tl, "br": br, "budget": tags.pop("budget", 48), **tags}]
     for n, (word, outcome, *hint) in enumerate(placements, 1):
         if player != "human":
             turn = {"event": "turn", "at": T0, "generator": "c", "n": n, "selected": word,
@@ -55,10 +55,10 @@ def test_loads_won_and_lost_games_with_placements_counted_two_ways(tmp_path):
     games = {g.unit: g for g in load_games(tmp_path)}
     won, lost = games[1], games[2]
     assert (won.player, won.group, won.pair, won.outcome) == ("c-off", "practice-eval", ("hot", "cold"), "won")
-    assert (won.placements, won.placements_or_48, won.chain) == (3, 3, 4)
+    assert (won.placements, won.placements_or_budget, won.chain) == (3, 3, 4)
     assert won.llm_usd == pytest.approx(0.003) and won.jev_usd == pytest.approx(0.0015)
     assert won.seconds == pytest.approx(100.0)
-    assert (lost.outcome, lost.placements, lost.placements_or_48, lost.chain) == ("budget-lost", 1, 48, None)
+    assert (lost.outcome, lost.placements, lost.placements_or_budget, lost.chain) == ("budget-lost", 1, 48, None)
 
 
 def test_daily_games_pair_by_day_and_stay_hidden_until_human_done(tmp_path):
@@ -84,7 +84,7 @@ def test_stopped_games_score_as_unsolved_and_infrastructure_stops_are_not_scored
     (tmp_path / "practice-eval/a/04").mkdir()
     (tmp_path / "practice-eval/a/04/trace.jsonl").touch()  # interrupted before its first line
     [stopped] = load_games(tmp_path)
-    assert (stopped.unit, stopped.outcome, stopped.placements, stopped.placements_or_48) == (1, "stopped", 1, 48)
+    assert (stopped.unit, stopped.outcome, stopped.placements, stopped.placements_or_budget) == (1, "stopped", 1, 48)
 
 
 def test_trial_and_audit_games_are_left_out_unless_asked_for(tmp_path):
@@ -98,6 +98,43 @@ def test_trial_and_audit_games_are_left_out_unless_asked_for(tmp_path):
     games = {g.player: g for g in load_games(tmp_path, include_trials=True)}
     assert (games["seen-c"].trial, games["seen-c"].audit) == (True, False)
     assert (games["check"].trial, games["check"].audit) == (True, True)
+
+
+def test_trial_games_are_all_counted_and_kept_apart_from_roster_players(tmp_path):
+    # Random Practice pairs (no pair_n), --repeat 2 on one pair, a second run of the same trial, and an
+    # audit trial named like a Roster Player: none may overwrite another Game.
+    for i, (tl, br) in enumerate([("hot", "cold"), ("up", "down")], 1):
+        write_game(tmp_path, f"trials/rand/20261119/{i:02d}", player="rand", tl=tl, br=br, trial=True, **won_in(3))
+    for run in ("20261119", "20261120"):
+        for rep in (1, 2):
+            write_game(tmp_path, f"trials/rep/{run}/{rep:02d}", player="rep", pair_set="s", pair_n=1, rep=rep,
+                       trial=True, **won_in(2 + rep))
+    write_game(tmp_path, "practice-eval/c-off/01", player="c-off", pair_set="practice-eval", pair_n=1, **won_in(5))
+    write_game(tmp_path, "trials/c-off/20261121/01", player="c-off", pair_set="practice-eval", pair_n=1,
+               trial=True, audit=True, **LOST)
+    games = load_games(tmp_path, include_trials=True)
+    players = {p: len(gs) for p, gs in report.by_player(games, "practice").items()}
+    assert players == {"rand (trial)": 2}
+    rep = report.by_player(games, "s")["rep (trial)"]
+    assert len(rep) == 4 and len(report.by_unit(rep)) == 4
+    evals = report.by_player(games, "practice-eval")
+    assert {p: len(gs) for p, gs in evals.items()} == {"c-off": 1, "c-off (trial)": 1}
+
+
+def test_a_trial_daily_pairs_on_its_daily_and_stays_hidden_until_human_done(tmp_path):
+    write_game(tmp_path, "daily/1011/human", player="human", game_type="daily", **won_in(4))
+    write_game(tmp_path, "trials/b-trial/20261121/01", player="b-trial", game_type="daily", trial=True, daily=1011,
+               **won_in(5))
+    assert [g.player for g in load_games(tmp_path, include_trials=True)] == ["human"]
+    (tmp_path / "daily/1011/human_done").touch()
+    units = {(g.player, g.unit) for g in load_games(tmp_path, include_trials=True)}
+    assert units == {("human", "1011"), ("b-trial", "1011")}
+
+
+def test_an_unsolved_game_counts_at_its_own_placement_budget(tmp_path):
+    write_game(tmp_path, "trials/short/20261121/01", player="short", trial=True, budget=20, **LOST)
+    [game] = load_games(tmp_path, include_trials=True)
+    assert (game.budget, game.placements_or_budget) == (20, 20)
 
 
 def test_records_kb_hint_placements_filtered_candidates_and_llm_latency(tmp_path):
@@ -144,15 +181,22 @@ def test_wilcoxon_drops_zero_differences_and_gives_tied_differences_their_mean_r
 
 
 def test_paired_solves_use_the_exact_mcnemar_test_on_discordant_units():
-    # A alone solves 6 of 10, never the reverse: p = 2 * (1/2)^6. Difference 0.6, and by hand
-    # var = ((6 + 0) - (6 - 0)^2 / 10) / 10^2 = 0.024, so 0.6 +/- 1.96 * 0.1549.
+    # A alone solves 6 of 10, never the reverse: p = 2 * (1/2)^6. Difference 0.6, with Newcombe's (1998)
+    # method 10 interval, worked by hand: Wilson 10/10 is 0.7225 to 1 and 4/10 is 0.1682 to 0.6873; no Game is
+    # unsolved by both, so phi = 0. Low 0.6 - sqrt(0.2775^2 + 0.2873^2), high 0.6 + sqrt(0^2 + 0.2318^2).
     a = {n: True for n in range(1, 11)}
     b = {n: n > 6 for n in range(1, 11)}
     r = paired_solves(a, b)
     assert (r.n, r.only_a, r.only_b) == (10, 6, 0)
-    assert (r.diff, r.low, r.high, r.p) == pytest.approx((0.6, 0.2964, 0.9036, 2 / 64), abs=1e-4)
+    assert (r.diff, r.low, r.high, r.p) == pytest.approx((0.6, 0.2006, 0.8318, 2 / 64), abs=1e-4)
     r = paired_solves({1: True, 2: False, 3: False, 4: True}, {1: False, 2: True, 3: True, 4: True})
     assert (r.only_a, r.only_b, r.p) == (1, 2, 1.0)
+
+
+def test_paired_solves_with_no_discordant_units_still_have_an_interval():
+    # Both solve all 5: the Wald interval would be [0, 0]. Wilson 5/5 is 0.5655 to 1, so +/- 0.4345.
+    r = paired_solves({n: True for n in range(1, 6)}, {n: True for n in range(1, 6)})
+    assert (r.diff, r.low, r.high, r.p) == pytest.approx((0.0, -0.4345, 0.4345, 1.0), abs=1e-4)
 
 
 def won_in(k):

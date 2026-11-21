@@ -197,7 +197,7 @@ def main(argv: list[str] | None = None, *, openrouter_transport: httpx.BaseTrans
             if unfinished := [p for p in config.players if not _finished(day_dir / p / "trace.jsonl")]:
                 raise ValueError(f"--allow-daily: the Roster has not finished Daily #{pair.game_id}: "
                                  + ", ".join(unfinished))
-            games = [(Game("daily"), None, {})]
+            games = [(Game("daily"), None, {"daily": pair.game_id})]
             day, flag = date.fromisoformat(pair.date), f"--allow-daily (Daily #{pair.game_id})"
         else:
             games, day = _games(args.games, args.runs, args.repeat, audit_eval=args.audit_eval), now.date()

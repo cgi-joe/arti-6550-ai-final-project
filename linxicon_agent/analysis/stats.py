@@ -88,7 +88,7 @@ class PairedSolves:
     only_a: int  # units A solved and B didn't
     only_b: int
     diff: float | None
-    low: float | None  # 95% Wald interval for a difference of paired proportions
+    low: float | None  # Newcombe's 95% interval for a difference of paired proportions
     high: float | None
     p: float  # exact two-sided McNemar (a sign test on the discordant units)
 
@@ -100,8 +100,17 @@ def paired_solves(a: Mapping[Hashable, bool], b: Mapping[Hashable, bool]) -> Pai
     only_b = sum(b[u] and not a[u] for u in shared)
     if not n:
         return PairedSolves(0, 0, 0, None, None, None, 1.0)
+    both = sum(a[u] and b[u] for u in shared)
+    neither = n - both - only_a - only_b
     diff = (only_a - only_b) / n
-    half = Z * math.sqrt(max(0.0, (only_a + only_b) - (only_a - only_b) ** 2 / n)) / n
+    # Newcombe (1998), method 10: built from each Player's Wilson interval, so it stays honest
+    # when there are few or no discordant units (where the Wald interval collapses to a point).
+    pa, la, ha = wilson(both + only_a, n)
+    pb, lb, hb = wilson(both + only_b, n)
+    denom = (both + only_a) * (only_b + neither) * (both + only_b) * (only_a + neither)
+    phi = (both * neither - only_a * only_b) / math.sqrt(denom) if denom else 0.0
+    low = diff - math.sqrt(max(0.0, (pa - la) ** 2 - 2 * phi * (pa - la) * (hb - pb) + (hb - pb) ** 2))
+    high = diff + math.sqrt(max(0.0, (ha - pa) ** 2 - 2 * phi * (ha - pa) * (pb - lb) + (pb - lb) ** 2))
     m = only_a + only_b
     p = min(1.0, 2 * sum(math.comb(m, k) for k in range(min(only_a, only_b) + 1)) / 2**m)
-    return PairedSolves(n, only_a, only_b, diff, diff - half, diff + half, p)
+    return PairedSolves(n, only_a, only_b, diff, low, high, p)

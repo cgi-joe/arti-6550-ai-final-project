@@ -14,7 +14,7 @@ import argparse
 import csv
 import re
 import statistics
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -22,11 +22,11 @@ from typing import Any
 
 from linxicon_agent.analysis.games import GameRecord, load_games
 from linxicon_agent.analysis.stats import paired_placements, paired_solves, wilson
+from linxicon_agent.runner.run_train import CHECKPOINTS
 
 LADDER = ["a", "b", "c-off", "J-off"]
 KB_CONDITIONS = {"off": "off", "daily": "Daily-learned", "practice": "Practice-frozen",
                  "practice-daily": "Practice + Daily"}
-CHECKPOINTS = [5, 10, 20, 25, 50, 75, 100]
 FILTER_REASONS = ["on_board", "refused", "duplicate", "format", "kb_invalid"]
 GROUP_ORDER = ["daily", "practice-eval", "practice-train"]
 
@@ -46,12 +46,23 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def by_player(games: Iterable[GameRecord], group: str) -> dict[str, dict[Any, GameRecord]]:
-    """A group's Games by Player, then by unit (the Daily or the pair)."""
-    out: dict[str, dict[Any, GameRecord]] = defaultdict(dict)
+def by_player(games: Iterable[GameRecord], group: str) -> dict[str, list[GameRecord]]:
+    """A group's Games by Player. A trial's Player is labelled `<name> (trial)`, apart from any Roster Player."""
+    out: dict[str, list[GameRecord]] = defaultdict(list)
     for g in games:
         if g.group == group:
-            out[g.player][g.unit] = g
+            out[f"{g.player} (trial)" if g.trial else g.player].append(g)
+    return out
+
+
+def by_unit(games: list[GameRecord]) -> dict[tuple[Any, int], GameRecord]:
+    """A Player's Games keyed for pairing: (unit, k) for its k-th Game on that unit, so a trial's repeats
+    and reruns of one pair stay apart, and pair rep for rep."""
+    out: dict[tuple[Any, int], GameRecord] = {}
+    seen: Counter[Any] = Counter()
+    for g in sorted(games, key=lambda g: g.id):
+        seen[g.unit] += 1
+        out[(g.unit, seen[g.unit])] = g
     return out
 
 
@@ -64,23 +75,23 @@ def summary_row(group: str, player: str, games: list[GameRecord]) -> Row:
             "stopped": sum(g.outcome == "stopped" for g in games),
             "solve_rate": rate[0], "solve_low": rate[1], "solve_high": rate[2],
             "placements_solved": mean(g.placements for g in solved),
-            "placements_all": mean(g.placements_or_48 for g in games),
-            "placements_median": statistics.median(g.placements_or_48 for g in games),
+            "placements_all": mean(g.placements_or_budget for g in games),
+            "placements_median": statistics.median(g.placements_or_budget for g in games),
             "chain": mean(g.chain for g in solved)}
 
 
-def summary_rows(group: str, players: dict[str, dict[Any, GameRecord]], order: list[str]) -> list[Row]:
-    return [summary_row(group, p, list(players[p].values())) for p in order if p in players]
+def summary_rows(group: str, players: dict[str, list[GameRecord]], order: list[str]) -> list[Row]:
+    return [summary_row(group, p, players[p]) for p in order if p in players]
 
 
-def paired_row(group: str, a: str, b: str, players: dict[str, dict[Any, GameRecord]]) -> Row | None:
+def paired_row(group: str, a: str, b: str, players: dict[str, list[GameRecord]]) -> Row | None:
     """A − B on the units both played (negative Placements: A did better)."""
     if a not in players or b not in players:
         return None
-    ga, gb = players[a], players[b]
+    ga, gb = by_unit(players[a]), by_unit(players[b])
     solves = paired_solves({u: g.solved for u, g in ga.items()}, {u: g.solved for u, g in gb.items()})
-    places = paired_placements({u: g.placements_or_48 for u, g in ga.items()},
-                               {u: g.placements_or_48 for u, g in gb.items()})
+    places = paired_placements({u: g.placements_or_budget for u, g in ga.items()},
+                               {u: g.placements_or_budget for u, g in gb.items()})
     if not places.n:
         return None
     return {"group": group, "a": a, "b": b, "units": places.n,
@@ -90,7 +101,7 @@ def paired_row(group: str, a: str, b: str, players: dict[str, dict[Any, GameReco
             "fewer": places.fewer, "more": places.more, "tied": places.tied, "wilcoxon_p": places.p}
 
 
-def paired_rows(group: str, pairs: Iterable[tuple[str, str]], players: dict[str, dict[Any, GameRecord]]) -> list[Row]:
+def paired_rows(group: str, pairs: Iterable[tuple[str, str]], players: dict[str, list[GameRecord]]) -> list[Row]:
     return [r for a, b in pairs if (r := paired_row(group, a, b, players))]
 
 
@@ -137,7 +148,7 @@ def tables(games: list[GameRecord]) -> list[tuple[str, str, list[Row], str]]:
     for group in groups(games):
         players = by_player(games, group)
         for player in sorted(players, key=natural):
-            played = list(players[player].values())
+            played = players[player]
             if any(g.kb for g in played):
                 hints.append(hint_row(group, player, played))
             if player != "human":
@@ -171,9 +182,9 @@ def write_report(games: list[GameRecord], audits: list[GameRecord], runs: Path, 
     lines = ["# Linxicon agent: report tables", "",
              (f"Generated {datetime.now(UTC).isoformat(timespec='seconds')} from `{runs}`: {len(games)} scored Games "
              f"({', '.join(f'{g}: {sum(x.group == g for x in games)}' for g in groups(games))}). "
-             "Unsolved Games count at 48 Placements in `placements_all`; a stopped Game is unsolved. "
-             "Paired tests: exact McNemar for solves, exact Wilcoxon signed-rank for Placements, "
-             "with 95% CIs on the differences."), ""]
+             "Unsolved Games count at the full Placement Budget (48) in `placements_all`; a stopped Game is unsolved. "
+             "Paired tests: exact McNemar for solves (Newcombe's 95% CI on the difference), exact Wilcoxon "
+             "signed-rank for Placements (95% t-interval on the mean difference)."), ""]
     for heading, name, rows, note in tables(games):
         write_csv(out / f"{name}.csv", rows)
         lines += [f"## {heading}", ""] + ([note, ""] if note else []) + markdown(rows) + [""]

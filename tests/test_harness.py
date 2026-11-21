@@ -13,10 +13,10 @@ from linxicon_agent.harness.server import TraceStore, make_server
 from linxicon_agent.trace.trace import TraceWriter
 
 
-def record(path, *, player="human", game_type="practice", trial=False):
+def record(path, *, player="human", game_type="practice", trial=False, **tags):
     game = Game(game_type)
     env = FakeEnvironment("hot", "cold", {("warm", "hot"): 0.7, ("warm", "cold"): 0.5})
-    with TraceWriter(path, player=player, game=game, trial=trial) as trace:
+    with TraceWriter(path, player=player, game=game, trial=trial, **tags) as trace:
         trace.game_start(env.start(game))
         trace.placement(env.place("x"))
         trace.turn(n=2, generator="c" if trial else None,
@@ -77,6 +77,17 @@ def test_daily_visibility_is_enforced_on_list_and_direct_reads(tmp_path, running
         assert client.get("/api/replay", params={"id": "practice/alias/trace.jsonl"}).status_code == 403
         (tmp_path / "daily/1010/human_done").touch()
         assert client.get("/api/replay", params={"id": "daily/1010/agent/trace.jsonl"}).status_code == 200
+        assert client.get("/api/games").json()["hidden"] == 0
+
+
+def test_a_trial_daily_is_visible_once_its_daily_is_human_done(tmp_path, running_server):
+    trial = "trials/b-trial/20261121T0100Z/01/trace.jsonl"
+    record(tmp_path / "daily/1010/human/trace.jsonl", game_type="daily")
+    record(tmp_path / trial, player="b-trial", game_type="daily", trial=True, daily=1010)
+    with httpx.Client(base_url=running_server) as client:
+        assert client.get("/api/replay", params={"id": trial}).status_code == 403
+        (tmp_path / "daily/1010/human_done").touch()
+        assert client.get("/api/replay", params={"id": trial}).status_code == 200
         assert client.get("/api/games").json()["hidden"] == 0
 
 
