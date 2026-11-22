@@ -99,7 +99,8 @@ Practice-eval, n = 20 pairs. Mean Placements per Game with unsolved counted at 4
 
 - **Repeat check (artifact 9, PR #57):** sampling alone accounts for 26% of the spread for (a) and 45% for (b). The same pair can go from a 15-Placement win to a loss at 48.
 - **Run-to-run noise:** in the seen-pair trial, two identical runs differed by 4.8 Placements per Game. This is why single-run comparisons at n = 20 aren't trusted.
-- **Calibration (artifact 8):** both (c) and (J) are over-confident in the middle. A 0.5–0.6 forecast Links only 26–27% of the time. (J)'s top bin is good: a 0.96 forecast Links 93% of the time. A likely cause is that Jev's calibration map was fit on all Board-word pairs, not on the words agents chose to place.
+- **Calibration (artifact 8):** both (c) and (J) are over-confident in the middle. A 0.5–0.6 forecast Links only 26–27% of the time. (J)'s top bin is good: a 0.96 forecast Links 93% of the time. See the follow-up below.
+- **Calibration follow-up** ([#27 comment](https://github.com/cgi-joe/linxicon_agent/issues/27#issuecomment-7074482070), `runs/calibration-analysis/refit.py`): a map refit on placed words and scored on held-out Games cuts ECE from 0.138 to 0.022 and Brier from 0.136 to 0.105, over 7,588 forecasts from 272 (J) Games. The current map maps raw 0.7 to 0.59, but those words Link about 24% of the time. Likely causes: selection (V picks the max of 10, a winner's curse), and the prototype's pairs being Board-word pairs rather than Anchor words.
 
 ### 6.6 Side trials (component and ablation studies)
 
@@ -137,13 +138,13 @@ These are Trial Agents, outside the Roster. Each is one run per arm unless noted
   - Haiku 5.5 doesn't accept `temperature` on OpenRouter
   - Practice pairs are easier than Dailies
   - Link order differs from the server's (#34): it affects only exact score ties and Boards with more than 50 Links, and never wins or Chain length
-  - Jev's calibration map was fit on a different distribution
+  - Jev's calibration map was fit on a different distribution: the refit cuts ECE from 0.14 to 0.02
   - the Lessons trial wasn't run
 - **Not done (say so):**
   - a sign test on Placements; exact McNemar covers solves
   - SFT, RL and prompt optimization, which are out of scope (spec §11)
 - **Future work:**
-  - refit Jev's calibration on placed words
+  - refit Jev's calibration on placed words, then re-run (J) to see whether V and τ behave differently
   - put generic verbs into the Candidate list instead of prompting for them
   - the Lessons trial
   - a temperature-capable model
