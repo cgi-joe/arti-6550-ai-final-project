@@ -112,9 +112,9 @@ These are Trial Agents, outside the Roster. Each is one run per arm unless noted
 | Model 2×2 (PR #50), 77 Games, $2.05 | Stronger model vs Jev? | The model matters far more. Sonnet (b) vs Haiku (b): −6.3 Placements, 19/20 pairs better, p = 0.001. Adding Jev: −1.6 on Haiku (p = 0.65), −0.5 on Sonnet (p = 0.89). Sonnet costs 4–8× more per Game | #27 comment "Model 2×2" |
 | Generic-verb Nudge (PR #49, #54), 80 Games, $0.66 | Does a Stuck-turn tip to try everyday verbs help? | No. Haiku ignored it: 0 of 220 Candidates on nudged turns were everyday verbs. The differences are noise | `docs/generic-verb-probe.md`; #27 comment "Generic-verb Nudge" |
 | Oracle probe (offline, no spend) | Which words Link broadly? | Everyday verbs Link with about 8% of random words, against 0.7% for the agents' habitual words, and the agents never place them | #27 comment "KB findings", finding 3 |
-| Lessons (PR #53) | Does a book of self-written rules transfer to unseen pairs? | **Not run.** Training stopped after 0–3 of 25 Games per arm on Nov 20, and nothing was evaluated (estimated cost about $2.50) | `docs/lessons-trial.md` |
+| Lessons (PR #53, #59), 285 Games, $3.16 | Does a book of self-written rules transfer to unseen pairs? | No arm beats both baselines. Haiku-written Lessons made (b) worse (+6.3 / +3.9 Placements, p = 0.024 / 0.18): its "near-synonyms Link" rules raise the Link rate but slow progress. A Sonnet writer was neutral and learned a false "stop once linked" rule from a summary without the Chain | `docs/lessons-trial.md` § Results; [#27 comment](https://github.com/cgi-joe/linxicon_agent/issues/27#issuecomment-7075684817) |
 
-**Framing** (from the #27 comments): Jev is a cheap way to make a weak generator a little better, and a stronger generator does much more at several times the cost. Prompt-only interventions (the Nudge) don't change Haiku's behaviour.
+**Framing** (from the #27 comments): Jev is a cheap way to make a weak generator a little better, and a stronger generator does much more at several times the cost. Prompt-only interventions don't help Haiku: it ignores the Nudge, and its own Lessons hurt it.
 
 ### 6.7 Failure cases (artifact 7)
 
@@ -139,14 +139,14 @@ These are Trial Agents, outside the Roster. Each is one run per arm unless noted
   - Practice pairs are easier than Dailies
   - Link order differs from the server's (#34): it affects only exact score ties and Boards with more than 50 Links, and never wins or Chain length
   - Jev's calibration map was fit on a different distribution: the refit cuts ECE from 0.14 to 0.02
-  - the Lessons trial wasn't run
+  - the Lessons trial: one training run per arm, 25 training Games
 - **Not done (say so):**
   - a sign test on Placements; exact McNemar covers solves
   - SFT, RL and prompt optimization, which are out of scope (spec §11)
 - **Future work:**
   - refit Jev's calibration on placed words, then re-run (J) to see whether V and τ behave differently
   - put generic verbs into the Candidate list instead of prompting for them
-  - the Lessons trial
+  - Lessons with a writer that sees the Chain, and a longer training period
   - a temperature-capable model
   - larger Pair Sets
 
@@ -166,5 +166,4 @@ Cite these:
 
 - [ ] Regenerate all tables after the last Daily (`uv run report`); the Daily counts and CIs will change.
 - [ ] Choose 1–2 representative Traces for §5.
-- [ ] Decide whether to run the Lessons trial (about $2.50) or report it as not run.
 - [ ] Copy the figures (PNG/SVG under `runs/report/`) into the LaTeX project.
