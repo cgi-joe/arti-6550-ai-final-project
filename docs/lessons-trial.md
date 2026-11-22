@@ -36,7 +36,7 @@ Lessons follow the insight-list designs in [`research/agent-experience-memory.md
 - `run-trial --lessons ro:<path>[@n]` plays with the book as it stood after Game n, and writes nothing. The manifest records the book and its `lessons_sha256`.
 - Each `turn` event has `lessons`, the ids of the lessons in its prompt. Writer calls go in the ledger tagged `call: "lessons"`, under the trial cap.
 
-## Runs (not yet played)
+## Runs
 
 Waiting on OpenRouter credit (the last trial ended with `402`) and a higher `trial_cap_usd` (about $10).
 
@@ -67,3 +67,40 @@ Training and evaluation runs of an arm share `runs/trials/<name>/`. Tell them ap
 - **Supporting:** solve rate, Unlinked and Refused Placements per Game, and whether lessons show up in the placed words. For example, a lesson about words with many senses should be followed by more such words being placed.
 - **Writer comparison:** `lessons-b-sonnet` vs. `lessons-b-haiku` separates "lessons don't help" from "Haiku writes poor lessons."
 - **Also report:** each final book (verbatim), how many operations were refused and why, and how many writer answers were unusable.
+
+## Results (2026-11-22)
+
+**First attempt (Nov 20):** stopped after 0–3 Games per arm. Its writer had every operation refused, because the prompt didn't state the limits the code enforces (PR #59), so its books stayed empty. Those runs are left in `runs/trials/lessons-*/20261120T220816Z/` and not used.
+
+**This run:** training `20261122T045657Z` (25 Games per arm), then evaluation `20261122T0614xxZ` on the 30 `lessons` pairs. That's 7 runs and 210 Games, with every run complete. The whole trial cost $3.16, and total trial spend is now $7.47 of the $10 cap. Analysis: `runs/lessons-analysis/report.py`, which is local and gitignored.
+
+| Player | Won | Mean Placements (loss = 48) | Median | Link rate of Placements |
+|---|---|---|---|---|
+| lessons-b-haiku | 25/30 | 20.5 | 17.5 | 0.96 |
+| lessons-b-sonnet (Sonnet writes) | 29/30 | 14.4 | 9.0 | 0.90 |
+| lessons-b-off, run 1 | 28/30 | 14.2 | 9.5 | 0.93 |
+| lessons-b-off, run 2 | 27/30 | 16.7 | 13.5 | 0.91 |
+| lessons-J-haiku | 26/30 | 13.8 | 5.5 | 0.92 |
+| lessons-J-off, run 1 | 28/30 | 12.4 | 8.0 | 0.88 |
+| lessons-J-off, run 2 | 29/30 | 12.2 | 8.0 | 0.87 |
+
+**Paired, Lessons arm minus each baseline run** (Placements; negative means the Lessons arm used fewer):
+
+| Arm | vs run 1 | vs run 2 |
+|---|---|---|
+| b-haiku | +6.3 (CI 1.1 to 11.5, p = 0.024) | +3.9 (CI −2.4 to 10.1, p = 0.18) |
+| b-sonnet | +0.2 (p = 0.77) | −2.3 (p = 0.24) |
+| J-haiku | +1.5 (p = 0.58) | +1.6 (p = 0.92) |
+
+The two baseline runs differ from each other by 2.4 Placements for (b) and 0.2 for (J).
+
+**Result: no arm beats both baselines, so Lessons show no benefit.** Haiku-written Lessons made (b) worse: it lost to both baseline runs, significantly so against run 1. Every arm also solved fewer pairs than its baselines, except b-sonnet.
+
+**Why:**
+- **Haiku's books are mostly one idea, stated several ways:** "near-synonyms in the same semantic field Link readily". Following it, b-haiku's Placements Linked more often (0.96 vs 0.91–0.93) but it needed more of them: 19.8 Linked Placements per Game against 13–15. Safe words that stay inside a cluster don't move toward the target.
+- **Sonnet's book is more strategic** ("aim for words that Link to both ends", "try polysemous bridges", "a number start: use a group of that size"). It came out neutral.
+- **Sonnet also learned a false lesson.** Two of its 7 lessons say to stop once both ends are linked, e.g. "the win came at placement 2 but play continued to 18". But the Game ends by itself on a win, and linking each end to its own cluster isn't a Chain. The `game_summary` the writer reads doesn't show the Chain, so the writer can't tell "linked to the target" apart from "connected".
+
+**Writer health:** 0 unusable answers. Applied/refused operations: b-haiku 62/18, b-sonnet 47/15, J-haiku 75/20. Most refusals were rules over 200 characters (11, 7 and 15). The rest named the Game's own words, the intended guard.
+
+**Suggested report framing:** self-written general rules (ExpeL-style insight extraction) didn't help a Haiku agent on unseen pairs. Lessons written by Haiku itself hurt it. A stronger writer was neutral, but grounded one of its lessons in a misreading of the feedback. The caveats: one training run per arm, 25 training Games, and a book cap of 8.
