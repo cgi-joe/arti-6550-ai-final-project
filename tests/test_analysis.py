@@ -227,7 +227,7 @@ def test_report_writes_the_table_artifacts_and_lists_audit_runs(tmp_path):
                trial=True, audit=True, **won_in(3))
     (runs / "audits.md").write_text("| 2026-11-21 | trials/check.toml | reproduce a bug |\n")
 
-    assert report.main(["--runs", str(runs), "--out", str(out)]) == 0
+    assert report.main(["--runs", str(runs), "--out", str(out), "--boards", "0"]) == 0
 
     ladder = {r["player"]: r for r in rows(out / "1-ladder-daily.csv")}
     assert [r for r in ladder] == ["a", "b", "human"]  # the rungs that played, in ladder order

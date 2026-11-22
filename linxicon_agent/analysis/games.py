@@ -8,7 +8,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from linxicon_agent.env.rules import LINK_THRESHOLD
 from linxicon_agent.trace.trace import daily_hidden, daily_id, read_trace, stopped
+
+KB_CONDITIONS = {"off": "off", "daily": "Daily-learned", "practice": "Practice-frozen",
+                 "practice-daily": "Practice + Daily"}  # a KB Player is named <generator>-<condition>
 
 
 @dataclass(frozen=True)
@@ -34,6 +38,8 @@ class GameRecord:
     filtered: Counter[str] = field(default_factory=Counter)  # Candidates filtered out, by reason
     kb: bool = False  # whether the Player read a Knowledge Base
     hinted: tuple[tuple[str | None, str], ...] = ()  # KB Players: (hint kind or None, outcome) per Placement
+    generator: str | None = None  # the agent's generator: a, b, c or J (None for the human)
+    forecasts: tuple[tuple[float, bool], ...] = ()  # (c) and (J): (forecast, linked) per placed word and Anchor word
 
     @property
     def solved(self) -> bool:
@@ -76,6 +82,7 @@ def _record(trace_id: str, events: list[dict[str, Any]], day: str | None) -> Gam
     candidates = [c for t in turns for c in t.get("candidates") or []]
     kb = any(t.get("kb_hints") is not None for t in turns)
     hint = {t["n"]: t.get("kb_hint") for t in turns}
+    placed = {e["n"]: e for e in events if e["event"] == "placement" and e["outcome"] != "refused"}
     return GameRecord(
         id=trace_id, player=start["player"], group=start.get("pair_set", start["game"]["type"]),
         unit=day or start.get("pair_n") or (start["tl"], start["br"]), pair=(start["tl"], start["br"]), outcome=outcome,
@@ -88,4 +95,25 @@ def _record(trace_id: str, events: list[dict[str, Any]], day: str | None) -> Gam
         turns=len(turns), llm_seconds=sum((t.get("llm") or {}).get("latency_ms", 0) for t in turns) / 1000,
         candidates=len(candidates), filtered=Counter(c["filter_reason"] for c in candidates if c.get("filter_reason")),
         kb=kb, hinted=tuple((hint.get(e["n"]), e["outcome"]) for e in events if e["event"] == "placement")
-        if kb else ())
+        if kb else (), generator=turns[0].get("generator") if turns else None,
+        forecasts=tuple(f for t in turns if t["n"] in placed for f in _forecasts(t, placed[t["n"]])))
+
+
+def _forecasts(turn: dict[str, Any], placement: dict[str, Any]) -> list[tuple[float, bool]]:
+    """What the turn forecast for the placed word's Links to the two Anchor words, against whether each Link
+    formed: (c)'s self-reported p_start/p_target, (J)'s calibrated Jev p. A known Pair Score from the KB is
+    not a forecast, and neither are generators (a) and (b), which make none."""
+    selected = next((c for c in turn.get("candidates") or [] if c["word"] == placement["word"]), None)
+    anchor = turn.get("anchor") or {}
+    if not selected or placement["word"] != turn.get("selected"):
+        return []
+    scores = {w: s for w, s in placement["scores"]}
+    out = []
+    for side, key in (("start", "p_start"), ("target", "p_target")):
+        word = anchor.get(side)
+        if word not in scores or word in (selected.get("p_kb") or {}):
+            continue
+        forecast = selected[key] if key in selected else (selected.get("p") or {}).get(word)
+        if forecast is not None:
+            out.append((forecast, scores[word] >= LINK_THRESHOLD))
+    return out
