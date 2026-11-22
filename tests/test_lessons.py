@@ -187,6 +187,20 @@ def test_the_writer_sees_the_book_with_ids_and_counts_and_the_summary_and_its_op
     assert result.request_id == "gen-w1"
 
 
+def test_the_writer_is_told_the_limits_the_code_enforces():
+    # On Nov 20 a Sonnet writer's every ADD was refused: phrases as examples, a rule over 200 characters.
+    writer = Writer({"ops": []})
+    with writer.client() as client:
+        book().learn(client, EVENTS)
+    [request] = writer.requests
+    prompt = request["messages"][0]["content"]
+    assert "at most 200 characters" in prompt
+    assert "single lowercase words of 3-15 letters" in prompt
+    fields = request["response_format"]["json_schema"]["schema"]["properties"]["ops"]["items"]["properties"]
+    assert "200 characters" in fields["rule"]["description"]
+    assert "single lowercase word" in fields["examples"]["items"]["description"]
+
+
 @pytest.mark.parametrize("output", ["not json", {"ops": "nope"}, {"other": []}])
 def test_an_unusable_writer_answer_leaves_the_book_unchanged_and_is_recorded(output):
     b = book("Existing rule")

@@ -50,15 +50,18 @@ Answer with operations on the list; never rewrite the whole list:
 - EDIT a lesson's rule and examples when the game sharpens it (+1).
 - UPVOTE a lesson the game supported (+1); DOWNVOTE one it contradicted (−1).
   A lesson at 0 is removed.
-A rule states a general pattern about which kinds of words Link. It must not
-name this game's words; up to {MAX_EXAMPLES} `examples` may illustrate it. Leave unused
-fields empty ("" or []). Return no operations if the game taught nothing new."""
+A rule states a general pattern about which kinds of words Link, in at most {MAX_RULE} characters.
+It must not name this game's words; up to {MAX_EXAMPLES} `examples` may illustrate it, and
+examples are single lowercase words of 3-15 letters (like "chaos"), never phrases or
+scores. An operation that breaks these limits is refused. Leave unused fields empty
+("" or []). Return no operations if the game taught nothing new."""
 
 _OP_SCHEMA = {"type": "object", "additionalProperties": False,
               "properties": {"op": {"type": "string", "enum": list(OPS)},
                              "id": {"type": "string", "description": "The lesson's id (empty for ADD)"},
-                             "rule": {"type": "string"},
-                             "examples": {"type": "array", "items": {"type": "string"}},
+                             "rule": {"type": "string", "description": f"At most {MAX_RULE} characters"},
+                             "examples": {"type": "array", "items": {
+                                 "type": "string", "description": "A single lowercase word of 3-15 letters"}},
                              "replaces": {"type": "string", "description": "ADD to a full list: the id it replaces"}},
               "required": ["op", "id", "rule", "examples", "replaces"]}
 SCHEMA = {"type": "object", "additionalProperties": False,
