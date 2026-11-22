@@ -272,7 +272,7 @@ jq -s 'group_by(.run) | map({run: .[0].run, usd: (map(.cost_usd) | add)})' runs/
 
 ## Report tables (`report`)
 
-Builds the report's 8 artifacts (spec §7) from the Traces. It only reads `runs/` and calls no API, so it is safe at any time, including mid-window on partial data.
+Builds the report's 9 artifacts (spec §7) from the Traces. It only reads `runs/` and calls no API, so it is safe at any time, including mid-window on partial data.
 
 ```bash
 uv run report                                  # writes runs/report/report.md, a CSV per table and figure, the figures
@@ -282,6 +282,7 @@ uv run report --boards 0                       # no failure-case Board renders (
 
 - Tables: 1 generator ladder (Daily and Practice-eval, with paired rungs and each agent vs the human), 2 KB grid (Daily), 3 (c) vs (J) matched, 4 KB effect by hint kind, 5 cost and latency. The last section lists every audit run and the audit register.
 - Figures, each as PNG and SVG with its CSV as the table view: 6 learning curves (`6-warmup-curve`: Practice-eval by Warm-up Checkpoint, 0 = KB off; `6-daily-curve`: each KB Player's running mean over the Dailies, with the human), 7 failure cases (`7-failure-cases.csv` and `boards/`: up to `--boards` unsolved Roster agent Games, default 6, one of each way to fail in turn, each Board as it ended, drawn by the viewer's `renderBoard` in headless Chrome), 8 calibration (`8-calibration`: (c)'s self-reported and (J)'s Jev forecasts that the placed word Links to an Anchor word, binned, against how often it did).
+- 9 repeat check (`9-repeat-check`, `9-repeat-check-split`): the Pilot's within-pair variance. For each trial Player that replayed a pair set with `--repeat`, its run with the most scored Games (the latest on a tie; earlier runs were cut short or on earlier code), with Placements per rep and the share of the spread that is the model's sampling rather than pair difficulty. Always given, with or without `--include-trials`.
 - Counted: Games that ended (`game_end`, or stopped by `CandidateExhausted`, which counts as unsolved at 48). Games cut short by an infrastructure incident, dry runs, and Daily agent Games without that Daily's `human_done` are left out. Trial and audit Games are left out unless `--include-trials`.
 - Paired tests use the Dailies or pairs both Players played: exact McNemar on solves (Newcombe's 95% CI on the difference), exact Wilcoxon signed-rank on Placements (unsolved at the Budget; 95% t-interval on the mean difference).
 

@@ -7,7 +7,12 @@ import pytest
 
 from linxicon_agent.analysis import report
 from linxicon_agent.analysis.games import load_games
-from linxicon_agent.analysis.stats import paired_placements, paired_solves, wilson
+from linxicon_agent.analysis.stats import (
+    paired_placements,
+    paired_solves,
+    variance_split,
+    wilson,
+)
 
 T0 = "2026-11-20T14:00:00.000+00:00"
 
@@ -199,6 +204,17 @@ def test_paired_solves_with_no_discordant_units_still_have_an_interval():
     assert (r.diff, r.low, r.high, r.p) == pytest.approx((0.0, -0.4345, 0.4345, 1.0), abs=1e-4)
 
 
+def test_variance_split_compares_the_spread_within_pairs_to_the_total():
+    # Worked by hand: pairs (1, 3) and (5, 7) each have variance 2; all four have variance 20/3; the pair
+    # means 2 and 6 have variance 8. So sampling is 2 / (20/3) = 0.3 of the spread.
+    v = variance_split([[1, 3], [5, 7]])
+    assert (v.within, v.total, v.between, v.sampling_share) == pytest.approx((2, 20 / 3, 8, 0.3))
+    # A pair played once has no within-pair variance; it still counts in the total.
+    v = variance_split([[1, 3], [10]])
+    assert (v.within, v.total) == pytest.approx((2, 67 / 3))  # 1, 3, 10: mean 14/3, squares sum to 134/3
+    assert variance_split([[4], [5]]) is None
+
+
 def won_in(k):
     return {"placements": [(f"w{i}", "linked") for i in range(k)], "status": "won",
             "chain": ["hot", "w0", "cold"]}
@@ -256,3 +272,30 @@ def test_report_writes_the_table_artifacts_and_lists_audit_runs(tmp_path):
                     "Audit runs"):
         assert heading in text
     assert "trials/check/20261121T0100Z" in text and "reproduce a bug" in text
+
+
+def test_report_gives_the_repeat_check_from_each_players_fullest_repeat_run(tmp_path):
+    runs, out = tmp_path / "runs", tmp_path / "out"
+    # An early run cut short after one Game, then the full run: 2 pairs x 2 reps.
+    write_game(runs, "trials/pilot-x/20261118T1000Z/01", player="pilot-x", pair_set="rep-set", pair_n=1, rep=1,
+               trial=True, **won_in(30))
+    results = {(1, 1): won_in(1), (1, 2): won_in(3), (2, 1): won_in(5), (2, 2): LOST}
+    for i, ((n, rep), result) in enumerate(results.items(), 1):
+        write_game(runs, f"trials/pilot-x/20261118T2000Z/{i:02d}", player="pilot-x", tl=f"s{n}", br=f"t{n}",
+                   pair_set="rep-set", pair_n=n, rep=rep, trial=True, **result)
+    # A trial that plays each pair once isn't a repeat check.
+    write_game(runs, "trials/once/20261118T2000Z/01", player="once", pair_set="rep-set", pair_n=1, rep=1,
+               trial=True, **won_in(2))
+
+    assert report.main(["--runs", str(runs), "--out", str(out), "--boards", "0"]) == 0
+
+    per_pair = rows(out / "9-repeat-check.csv")
+    assert [(r["player"], r["pair"], r["placements"], r["won"]) for r in per_pair] == [
+        ("pilot-x", "s1/t1", "1, 3", "2"), ("pilot-x", "s2/t2", "5, 48", "1")]
+    [split] = rows(out / "9-repeat-check-split.csv")
+    assert (split["player"], split["run"], split["games"]) == ("pilot-x", "trials/pilot-x/20261118T2000Z", "4")
+    # Pair 1: 1, 3 (variance 2); pair 2: 5, 48 (variance 924.5); all four (mean 14.25): 1526.75 / 3.
+    assert float(split["within"]) == pytest.approx(463.25)
+    assert float(split["total"]) == pytest.approx(1526.75 / 3, abs=1e-5)
+    assert float(split["sampling_share"]) == pytest.approx(463.25 * 3 / 1526.75, abs=1e-5)
+    assert "Repeat check" in (out / "report.md").read_text()
