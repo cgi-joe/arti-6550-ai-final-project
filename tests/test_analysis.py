@@ -283,9 +283,18 @@ def test_report_gives_the_repeat_check_from_each_players_fullest_repeat_run(tmp_
     for i, ((n, rep), result) in enumerate(results.items(), 1):
         write_game(runs, f"trials/pilot-x/20261118T2000Z/{i:02d}", player="pilot-x", tl=f"s{n}", br=f"t{n}",
                    pair_set="rep-set", pair_n=n, rep=rep, trial=True, **result)
-    # A trial that plays each pair once isn't a repeat check.
-    write_game(runs, "trials/once/20261118T2000Z/01", player="once", pair_set="rep-set", pair_n=1, rep=1,
-               trial=True, **won_in(2))
+    # A later, larger run on newer code that lost a Game to an infrastructure incident isn't complete.
+    for i in range(1, 6):
+        write_game(runs, f"trials/pilot-x/20261119T1000Z/{i:02d}", player="pilot-x", pair_set="rep-set",
+                   pair_n=1 + i % 2, rep=i, trial=True, **(won_in(9) if i < 5 else {"placements": [("w0", "linked")]}))
+    # Not repeat checks: a trial that plays each pair once, even across two Pair Sets with the same pair numbers,
+    # and an audit that replays one pair.
+    for i, pair_set in enumerate(("rep-set", "other-set"), 1):
+        write_game(runs, f"trials/once/20261118T2000Z/{i:02d}", player="once", pair_set=pair_set, pair_n=1, rep=1,
+                   trial=True, **won_in(2))
+    for i in (1, 2):
+        write_game(runs, f"trials/check/20261121T0100Z/{i:02d}", player="check", pair_set="rep-set", pair_n=1,
+                   rep=i, trial=True, audit=True, **won_in(2))
 
     assert report.main(["--runs", str(runs), "--out", str(out), "--boards", "0"]) == 0
 

@@ -48,8 +48,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     every = load_games(args.runs, include_trials=True)
     games = every if args.include_trials else [g for g in every if not g.trial]
-    write_report(games, [g for g in every if g.audit], args.runs, args.out, boards=args.boards,
-                 repeats=repeat_check(every))
+    write_report(games, [g for g in every if g.audit], repeat_check(every, args.runs), args.runs, args.out,
+                 boards=args.boards)
     print(f"Wrote {args.out / 'report.md'} from {len(games)} Games")
     return 0
 
@@ -189,50 +189,57 @@ def run_dir(g: GameRecord) -> str:
     return g.id.rsplit("/", 2)[0]
 
 
-def repeat_check(games: Iterable[GameRecord]) -> list[GameRecord]:
-    """The repeat check's Games (spec §7): for each trial Player, its run that replayed some pair more than
-    once and scored the most Games, the latest on a tie. Earlier runs were cut short or on earlier code."""
-    runs: dict[str, list[GameRecord]] = defaultdict(list)
+def repeat_check(games: Iterable[GameRecord], runs: Path) -> list[GameRecord]:
+    """The repeat check's Games (spec §7): for each trial Player, its fullest complete run that replayed a pair
+    of a Pair Set more than once, the latest on a tie. Complete: every Game the run started was scored, so a run
+    cut short, or with a Game lost to an infrastructure incident, isn't used. Audit runs never count."""
+    by_run: dict[str, list[GameRecord]] = defaultdict(list)
     for g in games:
-        if g.trial and isinstance(g.unit, int):
-            runs[run_dir(g)].append(g)
-    best: dict[str, tuple[int, str]] = {}
-    for d, gs in runs.items():
-        if max(Counter(g.unit for g in gs).values()) > 1:
-            best[gs[0].player] = max(best.get(gs[0].player, (0, "")), (len(gs), d))
-    return [g for _, d in sorted(best.values(), key=lambda x: x[1]) for g in sorted(runs[d], key=lambda g: g.id)]
+        if g.trial and not g.audit and isinstance(g.unit, int):
+            by_run[run_dir(g)].append(g)
+    chosen: dict[str, tuple[int, str]] = {}  # Player -> (scored Games, run directory)
+    for run, played in by_run.items():
+        repeated = max(Counter((g.group, g.unit) for g in played).values()) > 1
+        complete = len(played) == len(list((runs / run).glob("*/trace.jsonl")))
+        if repeated and complete:
+            player = played[0].player
+            chosen[player] = max(chosen.get(player, (0, "")), (len(played), run))
+    return [g for _, run in sorted(chosen.values(), key=lambda x: x[1])
+            for g in sorted(by_run[run], key=lambda g: g.id)]
 
 
 def repeat_tables(games: list[GameRecord]) -> list[tuple[str, str, list[Row], str]]:
+    """Artifact 9 as (heading, CSV name, rows, note), like `tables`: Placements per rep, and the variance split."""
     per_pair, splits = [], []
     for player in sorted({g.player for g in games}, key=natural):
         played = [g for g in games if g.player == player]
         pairs: dict[Any, list[GameRecord]] = defaultdict(list)
         for g in played:
-            pairs[g.unit].append(g)
-        for _, reps in sorted(pairs.items()):
+            pairs[(g.group, g.unit)].append(g)
+        placements = {k: [g.placements_or_budget for g in reps] for k, reps in pairs.items()}
+        for k, reps in sorted(pairs.items()):
+            ys = placements[k]
             per_pair.append({"player": player, "pair": "/".join(reps[0].pair), "reps": len(reps),
-                             "won": sum(g.solved for g in reps),
-                             "placements": ", ".join(str(g.placements_or_budget) for g in reps),
-                             "mean": mean(g.placements_or_budget for g in reps),
-                             "sd": statistics.stdev(g.placements_or_budget for g in reps) if len(reps) > 1 else None})
-        split = variance_split([[g.placements_or_budget for g in reps] for reps in pairs.values()])
+                             "won": sum(g.solved for g in reps), "placements": ", ".join(map(str, ys)),
+                             "mean": mean(ys), "sd": statistics.stdev(ys) if len(ys) > 1 else None})
+        split = variance_split(list(placements.values()))
         if split:
             splits.append({"player": player, "run": run_dir(played[0]), "games": len(played), "pairs": len(pairs),
                            "within": split.within, "between": split.between, "total": split.total,
                            "sampling_share": split.sampling_share})
     return [
         ("9. Repeat check: Placements per rep", "9-repeat-check", per_pair,
-         ("The Pilot's repeat check (spec §7): trial Players replaying the same pairs, each pair on its own cookie. "
-         "Placements per rep in play order, unsolved at 48.")),
+         ("The Pilot's repeat check (spec §7): trial Players replaying the same Pair Set pairs, each pair on its "
+          "own cookie. Placements per rep (each replay of the pair) in play order; unsolved at the Placement "
+          "Budget.")),
         ("9. Repeat check: variance split", "9-repeat-check-split", splits,
-         ("`within`: mean within-pair variance of Placements, i.e. the model's sampling; `between`: variance of the "
-         "pair means; `sampling_share` = within / total. The rest of the spread is pair difficulty.")),
+         ("`within`: mean within-pair variance of Placements, i.e. the model's sampling; `between`: variance of "
+          "the pair means; `sampling_share` = within / total. The rest of the spread is pair difficulty.")),
     ]
 
 
-def write_report(games: list[GameRecord], audits: list[GameRecord], runs: Path, out: Path, *, boards: int = 6,
-                 repeats: list[GameRecord] | None = None) -> None:
+def write_report(games: list[GameRecord], audits: list[GameRecord], repeats: list[GameRecord], runs: Path, out: Path,
+                 *, boards: int = 6) -> None:
     out.mkdir(parents=True, exist_ok=True)
     lines = ["# Linxicon agent: report tables", "",
              (f"Generated {datetime.now(UTC).isoformat(timespec='seconds')} from `{runs}`: {len(games)} scored Games "
@@ -247,7 +254,7 @@ def write_report(games: list[GameRecord], audits: list[GameRecord], runs: Path, 
         write_csv(out / f"{name}.csv", rows)
         lines += [f"## {heading}", "", note, ""] + [f"![{name}]({image})" for image in images] + [""]
         lines += ["<details><summary>Table</summary>", ""] + markdown(rows) + ["", "</details>", ""]
-    for heading, name, rows, note in repeat_tables(repeats or []):
+    for heading, name, rows, note in repeat_tables(repeats):
         write_csv(out / f"{name}.csv", rows)
         lines += [f"## {heading}", "", note, ""] + markdown(rows) + [""]
     lines += ["## Audit runs", ""] + audit_lines(audits, runs)
