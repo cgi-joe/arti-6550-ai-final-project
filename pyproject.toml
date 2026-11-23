@@ -24,6 +24,7 @@ browse-games = "linxicon_agent.harness.server:main"
 harness = "linxicon_agent.harness.server:harness"
 report = "linxicon_agent.analysis.report:main"
 refit-calibration = "linxicon_agent.jev.refit:main"
+fit-jev-question = "linxicon_agent.jev.question_fit:main"
 
 [dependency-groups]
 dev = [
