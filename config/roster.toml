@@ -54,3 +54,8 @@ generator = "N"
 
 [players.P]
 generator = "P"
+
+# The tool-using agent: N-off with the local scorer's 20-word shortlist in its prompt (docs/local-scorer.md).
+[players.N-list]
+generator = "N"
+shortlist = 20
