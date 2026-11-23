@@ -17,6 +17,8 @@ from linxicon_agent.jev.calibration import CalibrationMap
 from linxicon_agent.jev.client import JevClient, JevError
 from linxicon_agent.kb.lessons import Lesson, render
 from linxicon_agent.kb.store import KnowledgeBase
+from linxicon_agent.local.planner import Planner
+from linxicon_agent.local.scorer import LocalScorer
 from linxicon_agent.trace.trace import TraceWriter
 
 
@@ -67,8 +69,8 @@ class Agent:
                  kb: KnowledgeBase | None = None, is_invalid: Callable[[str], bool] | None = None,
                  jev: JevClient | None = None, calibration: CalibrationMap | None = None,
                  lam: float = LAMBDA, tau: float = TAU, nudge: str | None = None,
-                 lessons: tuple[Lesson, ...] | None = None) -> None:
-        if generator not in ("a", "b", "c", "J"):
+                 lessons: tuple[Lesson, ...] | None = None, local: LocalScorer | None = None) -> None:
+        if generator not in ("a", "b", "c", "J", "N", "P"):
             raise ValueError(f"Unknown generator {generator!r}")
         if nudge is not None and nudge not in NUDGES:
             raise ValueError(f"Unknown nudge {nudge!r}")
@@ -76,12 +78,16 @@ class Agent:
             raise ValueError("Generator J needs a Jev client and a calibration map")
         if generator == "J" and calibration.model != jev.model:
             raise ValueError(f"Calibration map is for {calibration.model}, not {jev.model}")
+        if generator in ("N", "P") and local is None:
+            raise ValueError(f"Generator {generator} needs a local scorer")
         self.client, self.generator = client, generator
         self.kb = kb or KnowledgeBase.off()
         self.is_invalid = is_invalid or (self.kb.is_invalid if self.kb.enabled else None)
         self.jev, self.calibration, self.lam, self.tau = jev, calibration, lam, tau
         self.nudge = nudge
         self.lessons = lessons  # None: no Lessons (the Roster); a run-trial --lessons run sets them between Games
+        self.local = local  # (N) and (P): the local Pair Score (docs/local-scorer.md)
+        self.planner = Planner(local) if generator == "P" else None
         self.reset()
 
     def reset(self) -> None:
@@ -118,8 +124,8 @@ class Agent:
                 self._jev_cache[(board_word, c)] = v
 
     def _score(self, current: list[dict[str, Any]], state: dict[str, Any], calls: list[dict[str, Any]]) -> None:
-        """Add P_S, P_T, m_S, m_T and V to each surviving Candidate; for (J) also p_raw and p.
-        (c) reports P_S and P_T itself and uses m ≈ P."""
+        """Add P_S, P_T, m_S, m_T and V to each surviving Candidate; for (J) also p_raw and p, for (N)
+        local_score and p. (c) reports P_S and P_T itself and uses m ≈ P."""
         survivors = [c for c in current if c["filter_reason"] is None]
         if self.generator == "c":
             for c in survivors:
@@ -128,22 +134,56 @@ class Agent:
                 c["V"] = value(c["P_S"], c["P_T"], c["m_S"], c["m_T"], self.lam)
             return
         sides = state["start_side"] + state["target_side"]
-        started = perf_counter()
-        try:
-            self._jev_p([c["word"] for c in survivors], sides, calls)
-        finally:
-            self._jev_wait_ms += (perf_counter() - started) * 1000
+        if self.generator == "J":
+            started = perf_counter()
+            try:
+                self._jev_p([c["word"] for c in survivors], sides, calls)
+            finally:
+                self._jev_wait_ms += (perf_counter() - started) * 1000
         for c in survivors:
-            # A known KB Pair Score replaces Jev's p: 1 if it clears the Link threshold, else 0.
+            # A known KB Pair Score replaces the scorer's p: 1 if it clears the Link threshold, else 0.
             c["p_kb"] = {w: s for w in sides if (s := self.kb.pair_score(w, c["word"])) is not None}
-            c["p_raw"] = {w: self._jev_cache[(w, c["word"])] for w in sides if w not in c["p_kb"]}
-            c["p"] = {w: float(c["p_kb"][w] >= LINK_THRESHOLD) if w in c["p_kb"] else self.calibration(c["p_raw"][w])
-                      for w in sides}
+            if self.generator == "J":
+                c["p_raw"] = {w: self._jev_cache[(w, c["word"])] for w in sides if w not in c["p_kb"]}
+                forecast = {w: self.calibration(p) for w, p in c["p_raw"].items()}
+            else:
+                c["local_score"] = {w: round(self.local.score(w, c["word"]), 6) for w in sides if w not in c["p_kb"]}
+                forecast = {w: self.local.p_of(s) for w, s in c["local_score"].items()}
+            c["p"] = {w: float(c["p_kb"][w] >= LINK_THRESHOLD) if w in c["p_kb"] else forecast[w] for w in sides}
             c["P_S"], c["m_S"] = side_p(c["p"], state["start_side"])
             c["P_T"], c["m_T"] = side_p(c["p"], state["target_side"])
             c["V"] = value(c["P_S"], c["P_T"], c["m_S"], c["m_T"], self.lam)
 
+    def _plan(self, obs: Observation, trace: TraceWriter) -> str:
+        """(P): place the first new word of the shortest local Chain from the Start Side to the Target Side.
+        No model call; a turn with no Chain at any relaxation stops the Game (`CandidateExhausted`)."""
+        state = board_state(obs)
+        started = perf_counter()
+        found = self.planner.plan(state["start_side"], state["target_side"],
+                                  [*obs.board, *(p.word for p in obs.placements)])
+        error = None if found else "No local Chain at any relaxation"
+        chain, min_p, min_zipf = found or ([], None, None)
+        selected = chain[1] if found else None
+        trace.turn(generator="P", n=obs.placements_used + 1,
+                   anchor={"start": chain[0], "target": chain[-1], "score": None} if found else None,
+                   candidates=[{"word": selected, "filter_reason": None, "batch": 0,
+                                "intended_links": [chain[0]]}] if found else [],
+                   selected=selected, error=error, selection_reason="plan" if found else None,
+                   plan={"chain": chain, "min_p": min_p, "min_zipf": min_zipf,
+                         "ms": round((perf_counter() - started) * 1000)},
+                   attempts=[], regenerated=False,
+                   llm={"prompt_tokens": 0, "completion_tokens": 0, "cost_usd": 0, "latency_ms": 0,
+                        "calls": [], "usage_complete": True, "temperature": None},
+                   local={"map_sha256": self.local.map.sha256})
+        if not found:
+            raise CandidateExhausted(error)
+        return selected
+
     def choose(self, obs: Observation, trace: TraceWriter) -> str:
+        if self.generator == "P":
+            if obs.placements_used == 0:
+                self.reset()
+            return self._plan(obs, trace)
         state = board_state(obs)
         pairs = ranked_anchors(obs, state)
         identities = [(p["start"], p["target"]) for p in pairs]
@@ -232,7 +272,7 @@ class Agent:
                              if c["filter_reason"] not in (None, "duplicate")
                              and all(r["word"] != c["word"] for r in rejected)]
                 survivors = [c["word"] for c in current if c["filter_reason"] is None]
-                if self.generator in ("c", "J"):
+                if self.generator in ("c", "J", "N"):
                     if survivors:
                         self._score(current, state, jev_calls)
                         best = max((c for c in current if c["filter_reason"] is None), key=lambda c: c["V"])
@@ -258,7 +298,7 @@ class Agent:
                                         "pick" if pick in survivors else "pick_filtered")
                     return selected
                 prompt = _retry(state, self.generator, "No Candidate survived.", rejected, lessons)
-            # (c) and (J) never quit early: an unusable or weak regeneration still leaves the scored batch.
+            # (c), (J) and (N) never quit early: an unusable or weak regeneration still leaves the scored batch.
             scored = [c for c in candidates if "V" in c]
             if scored:
                 selected = max(scored, key=lambda c: c["V"])["word"]
@@ -287,7 +327,8 @@ class Agent:
                                    "latency_ms": self._jev_wait_ms,
                                    "calls": jev_calls, "usage_complete": self._jev_usage_complete,
                                    "calibration_sha256": self.calibration.sha256}}
-                          if self.generator == "J" else {}))
+                          if self.generator == "J" else {}),
+                       **({"local": {"map_sha256": self.local.map.sha256}} if self.generator == "N" else {}))
 
 
 def play_game(env: Environment, game: Game, agent: Agent, trace: TraceWriter, *,

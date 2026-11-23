@@ -7,7 +7,10 @@ requires-python = ">=3.12"
 dependencies = [
     "httpx>=0.28",
     "matplotlib>=3.11.2",
+    "nltk>=3.10.4",
+    "numpy>=2.5.5",
     "playwright>=1.65.2",
+    "wordfreq>=3.1.1",
 ]
 
 [project.scripts]
@@ -20,6 +23,7 @@ run-train = "linxicon_agent.runner.run_train:main"
 run-eval = "linxicon_agent.runner.run_eval:main"
 record-pairs = "linxicon_agent.runner.pair_sets:main"
 fit-calibration = "linxicon_agent.jev.fit:main"
+build-local-scorer = "linxicon_agent.local.build:main"
 browse-games = "linxicon_agent.harness.server:main"
 harness = "linxicon_agent.harness.server:harness"
 report = "linxicon_agent.analysis.report:main"

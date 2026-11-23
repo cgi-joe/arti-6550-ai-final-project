@@ -86,7 +86,8 @@ def messages(state: dict[str, Any], generator: str, lessons: str = "") -> list[d
                    "b": "Propose 10 Candidates and choose one by putting its word in pick.",
                    "c": "Propose 10 Candidates. For each, give p_start and p_target: the probability that it Links "
                          "to at least one Start Side word, and to at least one Target Side word.",
-                   "J": "Propose 10 Candidates."}[generator]
+                   "J": "Propose 10 Candidates.",
+                   "N": "Propose 10 Candidates."}[generator]
     return [{"role": "system", "content": RULES + (f"\n\n{lessons}" if lessons else "")},
             {"role": "user", "content": json.dumps(state) + "\n" + instruction
              + " Include intended_links (Board words) for every Candidate."}]
