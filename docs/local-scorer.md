@@ -54,7 +54,7 @@ The trials ran on Nov 23, one run per arm, on the model-2x2 pair set (20 pairs).
 | Player | Won | Mean Placements | Refused | Unlinked | Cost per Game |
 |---|---|---|---|---|---|
 | **local-P** (planner, no LLM) | 20/20 | **2.35** | 0 | 2 | $0 |
-| **local-N** (Haiku + local p) | 20/20 | **7.50** | 0 | 5 | $0.0033 |
+| **local-N** (Haiku + local p), 2 runs | 40/40 | **7.48** | 0 | 9 | $0.0035 |
 | sonnet-b | 20/20 | 8.30 | 1 | 24 | $0.041 |
 | sonnet-J (18 Games) | 17/18 | 9.61 | 1 | 12 | $0.050 |
 | haiku-J (the (J)-off baseline) | 20/20 | 13.05 | 4 | 27 | $0.011 |
@@ -74,4 +74,5 @@ Paired Placements, Wilcoxon signed-rank (`analysis.stats.paired_placements`):
 - **Unlinked Placements fall from 27 to 5,** which is what a better-matched scorer should do. haiku-J's Unlinked words are Jev's mid-range over-confidence (§6.5 of the report outline).
 - **The planner wins every pair in 1–9 Placements,** with no LLM at all: its words come from a fixed vocabulary of about 54,000 common WordNet words, and the search picks among them. Its only misses were 2 Unlinked words. Once the scoring function is known, a plain search beats the LLM at both proposing and judging words, and the LLM's proposals are what separate (N) from (P). (P) is a ceiling that shows how much of Linxicon is a search problem. It is not an LLM result.
 - **Rewording Jev's question doesn't close the gap.** Asked the same way, a question that describes the game's test scores AUC 0.882 against 0.881 for the Roster question, while the local scorer scores 0.983 on the same pairs (`docs/jev-game-question.md`, branch `trial/jev-game-question`).
-- **Caveats:** one run per arm, and run-to-run noise is about 5 Placements per Game (report outline §6.5), which makes the (N) vs haiku-J result less certain than its p suggests. The local scorer copies the game's own scoring sources, so it answers a different question from Jev, which is a general-purpose classifier.
+- **(N) holds up on a second run** (`runs/trials/local-N/20261123T220910Z`): 7.45 Placements, against 7.50 for run 1 (run 2 − run 1: +0.05, p = 0.91). The mean of the two runs against haiku-J is −5.6 Placements (CI −11.0 to −0.2, p = 0.037).
+- **Caveats:** (P) and haiku-J have one run each. Run-to-run noise elsewhere is about 5 Placements per Game (report outline §6.5). The local scorer copies the game's own scoring sources, so it answers a different question from Jev, which is a general-purpose classifier.
