@@ -49,4 +49,28 @@ The build writes `data/local/vectors.npy` and `vocab.tsv`, which are gitignored 
 
 ## Results
 
-Pending.
+The trials ran on Nov 23, one run per arm, on the model-2x2 pair set (20 pairs). Runs are in `runs/trials/local-P/` and `runs/trials/local-N/`. A lost Game counts as 48 Placements.
+
+| Player | Won | Mean Placements | Refused | Unlinked | Cost per Game |
+|---|---|---|---|---|---|
+| **local-P** (planner, no LLM) | 20/20 | **2.35** | 0 | 2 | $0 |
+| **local-N** (Haiku + local p) | 20/20 | **7.50** | 0 | 5 | $0.0033 |
+| sonnet-b | 20/20 | 8.30 | 1 | 24 | $0.041 |
+| sonnet-J (18 Games) | 17/18 | 9.61 | 1 | 12 | $0.050 |
+| haiku-J (the (J)-off baseline) | 20/20 | 13.05 | 4 | 27 | $0.011 |
+| haiku-b | 19/20 | 14.65 | 0 | 20 | $0.005 |
+
+Paired Placements, Wilcoxon signed-rank (`analysis.stats.paired_placements`):
+
+| Comparison | Mean difference (95% CI) | Pairs fewer / more / tied | p |
+|---|---|---|---|
+| local-N − haiku-J | −5.6 (−10.4 to −0.7) | 13 / 5 / 2 | 0.007 |
+| local-N − sonnet-b | −0.8 (−5.3 to 3.7) | 10 / 8 / 2 | 0.84 |
+| local-N − sonnet-J | −1.4 (−4.6 to 1.8), n = 17 | 8 / 5 / 4 | 0.55 |
+| local-P − haiku-J | −10.7 (−16.5 to −4.9) | 17 / 1 / 2 | < 0.001 |
+| local-P − local-N | −5.2 (−8.3 to −2.0) | 14 / 1 / 5 | < 0.001 |
+
+- **Swapping Jev for the local scorer** saves Haiku about 5.6 Placements per Game. That is significant, and it is the first single intervention in this project that is. It also matches Sonnet at a twelfth of Sonnet's cost and a third of haiku-J's: (N) pays for Haiku only, with no Jev calls.
+- **Unlinked Placements fall from 27 to 5,** which is what a better-matched scorer should do. haiku-J's Unlinked words are Jev's mid-range over-confidence (§6.5 of the report outline).
+- **The planner wins every pair in 1–9 Placements.** Its only misses were 2 Unlinked words. That is the ceiling: once the scoring function is known, the search problem is nearly solved, and the LLM's value is in proposing words, not in judging them.
+- **Caveats:** one run per arm, and run-to-run noise is about 5 Placements per Game (report outline §6.5), which makes the (N) vs haiku-J result less certain than its p suggests. The local scorer copies the game's own scoring sources, so it answers a different question from Jev, which is a general-purpose classifier.
