@@ -114,3 +114,25 @@ def paired_solves(a: Mapping[Hashable, bool], b: Mapping[Hashable, bool]) -> Pai
     m = only_a + only_b
     p = min(1.0, 2 * sum(math.comb(m, k) for k in range(min(only_a, only_b) + 1)) / 2**m)
     return PairedSolves(n, only_a, only_b, diff, low, high, p)
+
+
+@dataclass(frozen=True)
+class VarianceSplit:
+    """How much of the spread in Placements is the model's sampling (within a pair) rather than pair difficulty."""
+
+    within: float  # mean of the within-pair variances, over pairs played more than once
+    total: float  # variance of every Game
+    between: float | None  # variance of the pair means (None with one pair)
+    sampling_share: float | None  # within / total
+
+
+def variance_split(pairs: list[list[float]]) -> VarianceSplit | None:
+    """Each pair's Placements per rep. None if no pair was played twice."""
+    repeated = [ys for ys in pairs if len(ys) > 1]
+    if not repeated:
+        return None
+    within = statistics.mean(statistics.variance(ys) for ys in repeated)
+    total = statistics.variance([y for ys in pairs for y in ys])
+    means = [statistics.mean(ys) for ys in pairs]
+    return VarianceSplit(within, total, statistics.variance(means) if len(means) > 1 else None,
+                         within / total if total else None)

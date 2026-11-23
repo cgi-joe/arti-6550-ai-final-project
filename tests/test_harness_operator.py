@@ -5,7 +5,7 @@ import shutil
 import sys
 import threading
 import time
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import httpx
@@ -174,8 +174,9 @@ def test_only_the_harness_serves_operator_routes_and_only_to_local_json_requests
 
 @pytest.mark.skipif(not shutil.which("google-chrome"), reason="Chrome required for harness interaction")
 def test_browser_control_panel_and_play(tmp_path, server):
+    # The Daily rolls over at 00:00 UTC, so "today" is the UTC date (the local date lags it in the US evening).
     (tmp_path / "pairs.jsonl").write_text(
-        json.dumps({"date": date.today().isoformat(), "game_id": 1011, "tl": "twenty", "br": "writing"}) + "\n")
+        json.dumps({"date": datetime.now(UTC).date().isoformat(), "game_id": 1011, "tl": "twenty", "br": "writing"}) + "\n")
     url = server(operator(tmp_path))
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="chrome", headless=True)
