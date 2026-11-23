@@ -1,7 +1,8 @@
 """An agent Player's settings → its Agent, shared by run-daily and run-trial.
 
 A Player's settings are a TOML table: `generator` (a, b, c, J, or the trial-only
-N and P, which use the local scorer, docs/local-scorer.md), optional
+N and P, which use the local scorer, docs/local-scorer.md), optional `shortlist`
+(for N: how many local-scorer words its prompt suggests each turn), optional
 `lam` and `tau` (V's λ and τ, for (c), (J) and (N)), optional `model` (an OpenRouter
 model id in place of the config's) and `reasoning_effort` (low, medium or high;
 without it reasoning is off), an optional `nudge` (a tip its prompt shows on
@@ -34,7 +35,7 @@ from linxicon_agent.kb.store import KnowledgeBase
 from linxicon_agent.local.scorer import LocalScorer
 from linxicon_agent.runner.spend import SpendGuard
 
-SETTINGS = {"generator", "lam", "tau", "kb", "model", "reasoning_effort", "nudge", "lessons_writer",
+SETTINGS = {"generator", "lam", "tau", "shortlist", "kb", "model", "reasoning_effort", "nudge", "lessons_writer",
             "lessons_writer_effort"}
 LESSONS_SETTINGS = ("lessons_writer", "lessons_writer_effort")  # trial-only: the Roster has no Lessons
 REASONING_EFFORTS = ("low", "medium", "high")
@@ -54,6 +55,11 @@ def check(settings: Mapping[str, Any]) -> None:
         raise ValueError(f"unknown Player settings: {', '.join(sorted(unknown))}")
     if settings.get("generator") not in GENERATORS:
         raise ValueError(f"generator must be a, b, c, J, N or P, not {settings.get('generator')!r}")
+    if "shortlist" in settings:
+        if settings["generator"] != "N":
+            raise ValueError("shortlist is for generator N")
+        if type(settings["shortlist"]) is not int or not 1 <= settings["shortlist"] <= 50:
+            raise ValueError(f"shortlist must be a whole number from 1 to 50, not {settings['shortlist']!r}")
     if "model" in settings and not (isinstance(settings["model"], str) and settings["model"]):
         raise ValueError(f"model must be an OpenRouter model id, not {settings['model']!r}")
     if "reasoning_effort" in settings and settings["reasoning_effort"] not in REASONING_EFFORTS:
@@ -149,4 +155,4 @@ def agent(settings: Mapping[str, Any], *, model: str, guard: SpendGuard, tags: M
         local = LocalScorer.shared() if settings["generator"] in ("N", "P") else None
         yield Agent(llm, generator=settings["generator"], kb=kb, jev=jev, calibration=calibration,
                     lam=settings.get("lam", LAMBDA), tau=settings.get("tau", TAU), nudge=settings.get("nudge"),
-                    local=local)
+                    local=local, shortlist=settings.get("shortlist"))

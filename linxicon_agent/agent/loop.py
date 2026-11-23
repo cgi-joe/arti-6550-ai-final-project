@@ -22,6 +22,10 @@ from linxicon_agent.local.scorer import LocalScorer
 from linxicon_agent.trace.trace import TraceWriter
 
 
+# What a shortlist Player's prompt says about its suggestions.
+SUGGESTIONS_ABOUT = ("Words a word-similarity tool expects to Link to the Start Side and Target Side, best first. "
+                     "Use any of them, or propose your own.")
+
 # Batches a turn may request while no Candidate survives (spec §5: never quit early).
 MAX_BATCHES = 10
 
@@ -69,7 +73,8 @@ class Agent:
                  kb: KnowledgeBase | None = None, is_invalid: Callable[[str], bool] | None = None,
                  jev: JevClient | None = None, calibration: CalibrationMap | None = None,
                  lam: float = LAMBDA, tau: float = TAU, nudge: str | None = None,
-                 lessons: tuple[Lesson, ...] | None = None, local: LocalScorer | None = None) -> None:
+                 lessons: tuple[Lesson, ...] | None = None, local: LocalScorer | None = None,
+                 shortlist: int | None = None) -> None:
         if generator not in ("a", "b", "c", "J", "N", "P"):
             raise ValueError(f"Unknown generator {generator!r}")
         if nudge is not None and nudge not in NUDGES:
@@ -80,6 +85,8 @@ class Agent:
             raise ValueError(f"Calibration map is for {calibration.model}, not {jev.model}")
         if generator in ("N", "P") and local is None:
             raise ValueError(f"Generator {generator} needs a local scorer")
+        if shortlist is not None and generator != "N":
+            raise ValueError("shortlist is for generator N")
         self.client, self.generator = client, generator
         self.kb = kb or KnowledgeBase.off()
         self.is_invalid = is_invalid or (self.kb.is_invalid if self.kb.enabled else None)
@@ -87,7 +94,8 @@ class Agent:
         self.nudge = nudge
         self.lessons = lessons  # None: no Lessons (the Roster); a run-trial --lessons run sets them between Games
         self.local = local  # (N) and (P): the local Pair Score (docs/local-scorer.md)
-        self.planner = Planner(local) if generator == "P" else None
+        self.shortlist = shortlist  # (N): suggest this many local-scorer words in the prompt (docs/local-scorer.md)
+        self.planner = Planner(local) if generator == "P" or shortlist else None
         self.reset()
 
     def reset(self) -> None:
@@ -206,6 +214,11 @@ class Agent:
         hints = self.kb.hints(obs) if self.kb.enabled else None
         if hints is not None:
             state["knowledge_base"] = hints.prompt()
+        suggestions = None
+        if self.shortlist:
+            suggestions = self.planner.suggest(state["start_side"], state["target_side"],
+                                               [*obs.board, *(p.word for p in obs.placements)], self.shortlist)
+            state["suggestions"] = {"about": SUGGESTIONS_ABOUT, "words": suggestions}
         nudged = self.nudge is not None and stuck
         if nudged:
             state["tip"] = NUDGES[self.nudge]
@@ -318,6 +331,7 @@ class Agent:
                        kb_hint=hints.kind_of(selected) if hints is not None and selected else None,
                        **({"nudge": nudged} if self.nudge is not None else {}),  # Roster Traces stay unchanged
                        **({"lessons": [x.id for x in self.lessons]} if self.lessons is not None else {}),
+                       **({"suggestions": suggestions} if suggestions is not None else {}),
                        attempts=attempts,
                        regenerated=batch >= 1,
                        llm={**usage, "calls": calls, "usage_complete": usage_complete,
