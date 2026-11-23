@@ -76,3 +76,29 @@ Paired Placements, Wilcoxon signed-rank (`analysis.stats.paired_placements`):
 - **Rewording Jev's question doesn't close the gap.** Asked the same way, a question that describes the game's test scores AUC 0.882 against 0.881 for the Roster question, while the local scorer scores 0.983 on the same pairs (`docs/jev-game-question.md`, branch `trial/jev-game-question`).
 - **(N) holds up on a second run** (`runs/trials/local-N/20261123T220910Z`): 7.45 Placements, against 7.50 for run 1 (run 2 − run 1: +0.05, p = 0.91). The mean of the two runs against haiku-J is −5.6 Placements (CI −11.0 to −0.2, p = 0.037).
 - **Caveats:** (P) and haiku-J have one run each. Run-to-run noise elsewhere is about 5 Placements per Game (report outline §6.5). The local scorer copies the game's own scoring sources, so it answers a different question from Jev, which is a general-purpose classifier.
+
+## Shortlist trial: does the LLM add anything on top of the tool?
+
+**Setup.** `trials/local-N-list.toml` is N-off with `shortlist = 20`. Each turn its prompt adds a `suggestions` block: the 20 common words (zipf ≥ 3) with the highest local V toward the two Sides, labelled as coming from "a word-similarity tool". The LLM may use them or propose its own, and V still picks the word to place. The shortlist never includes (P)'s planned Chain, but the one-word bridges it finds rank first. Two runs on model-2x2, `runs/trials/local-N-list/20261123T21{4739,5825}Z`, cost $0.04 in total.
+
+| Player | Runs | Won | Mean Placements | Median | Unlinked | Placed from the shortlist | $ per Game |
+|---|---|---|---|---|---|---|---|
+| local-P | 1 | 20/20 | 2.35 | 2 | 2 | n/a | $0 |
+| **local-N-list** | 2 | 40/40 | **3.43** | 2 | 10 | **135 of 137 (99%)** | $0.0011 |
+| local-N | 2 | 40/40 | 7.48 | 5 | 9 | n/a | $0.0035 |
+| haiku-J | 1 | 20/20 | 13.05 | 8 | 27 | n/a | $0.011 |
+
+The paired comparisons use per-pair means over each Player's runs:
+
+| Comparison | Mean difference (95% CI) | Pairs fewer / more / tied | p |
+|---|---|---|---|
+| N-list − N | −4.1 (−7.4 to −0.7) | 15 / 2 / 3 | 0.003 |
+| N-list − P | +1.1 (−0.3 to 2.4) | 3 / 8 / 9 | 0.13 |
+| N-list − haiku-J | −9.6 (−15.6 to −3.6) | 16 / 2 / 2 | < 0.001 |
+| N-list run 1 − run 2 | +0.05 (−0.3 to 0.4) | 2 / 2 / 16 | 1.0 |
+
+- **The shortlist halves (N)'s Placements.** The LLM's own proposals were the bottleneck.
+- **The LLM passes the tool's answers through.** It placed a suggested word on 99% of turns, and 76% of all its Candidates came from the shortlist. It roughly ties (P) and is, if anything, a little worse: on pairs 1 and 4 it took 12–14 Placements where (P) took 2 and 9. With good suggestions, the LLM adds no measurable value over the search.
+- **It is very stable.** The two runs agree on 16 of 20 pairs. With 99% of words coming from a deterministic list, little sampling noise is left.
+- **It is cheap:** $0.001 per Game, a third of (N), because Games are shorter.
+- **For the report:** (N-list) is a tool-using agent, and its result supports framing (P) as a ceiling. Once the agent has the game's scoring sources, Linxicon is a search problem, and an LLM layered on top of that search doesn't improve it.
