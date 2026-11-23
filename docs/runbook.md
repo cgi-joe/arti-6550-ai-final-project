@@ -260,6 +260,14 @@ uv run run-trial --player trials/J-tau02.toml --allow-daily --purpose "reproduce
 - `--allow-daily` plays today's Daily (instead of `--games`) on the trial's own fresh cookie, **only after every Roster Player in `config/roster.toml` has finished it and `--human-done` has been set**; otherwise it is refused.
 - `--audit-eval` lets a trial play Practice-eval pairs (`--games practice-eval:i..j` or `set:practice-eval [--repeat K]`), on the Set's own cookies, but **only once the Practice-eval Set is closed** (`runs/practice-eval/closed`, written by `run-eval`). Before that it is refused, and with `--audit-eval` any other `--games` is refused.
 
+### Calibration refit (`refit-calibration`)
+
+```bash
+uv run refit-calibration    # writes data/calibration/<model>.placed.json; no calls
+```
+
+Refits Jev's isotonic calibration map on the words Roster (J) Games placed outside Practice-eval, and records `tau_matched`: the τ at which as many first batches clear it as clear 0.25 with the shipped map. A (J) Trial Agent plays with it through the opt-in `calibration` setting (a map path), and usually with `tau` set to `tau_matched` (`trials/refit-J.toml`). Results: `docs/calibration-refit.md`.
+
 ## Reading the ledger
 
 `runs/ledger.jsonl` has one line per OpenRouter call (LLM or Jev), from every command: `at`, `run`, `player`, tokens, `cost_usd`, `request_id`, and `trial: true` on trial and audit lines.
