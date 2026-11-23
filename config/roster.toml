@@ -46,3 +46,11 @@ kb = "practice-daily"
 [players.J-practice-daily]
 generator = "J"
 kb = "practice-daily"
+
+# Joined after the freeze (spec §8), from Daily #1016 on: the local scorer Players (docs/local-scorer.md).
+# Both need `uv run build-local-scorer` run once in the checkout that plays.
+[players.N-off]
+generator = "N"
+
+[players.P]
+generator = "P"
