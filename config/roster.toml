@@ -46,3 +46,16 @@ kb = "practice-daily"
 [players.J-practice-daily]
 generator = "J"
 kb = "practice-daily"
+
+# Joined after the freeze (spec §8), from Daily #1016 on: the local scorer Players (docs/local-scorer.md).
+# Both need `uv run build-local-scorer` run once in the checkout that plays.
+[players.N-off]
+generator = "N"
+
+[players.P]
+generator = "P"
+
+# The tool-using agent: N-off with the local scorer's 20-word shortlist in its prompt (docs/local-scorer.md).
+[players.N-list]
+generator = "N"
+shortlist = 20

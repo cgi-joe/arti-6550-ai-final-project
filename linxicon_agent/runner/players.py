@@ -1,7 +1,9 @@
 """An agent Player's settings → its Agent, shared by run-daily and run-trial.
 
-A Player's settings are a TOML table: `generator` (a, b, c or J), optional
-`lam` and `tau` (V's λ and τ, for (c) and (J)), optional `calibration` (for (J): the path
+A Player's settings are a TOML table: `generator` (a, b, c, J, or the trial-only
+N and P, which use the local scorer, docs/local-scorer.md), optional `shortlist`
+(for N: how many local-scorer words its prompt suggests each turn), optional
+`lam` and `tau` (V's λ and τ, for (c), (J) and (N)), optional `calibration` (for (J): the path
 of a calibration map in place of the shipped one, e.g. `refit-calibration`'s), optional `model` (an OpenRouter
 model id in place of the config's) and `reasoning_effort` (low, medium or high;
 without it reasoning is off), an optional `nudge` (a tip its prompt shows on
@@ -32,12 +34,14 @@ from linxicon_agent.jev.client import MODEL as JEV_MODEL
 from linxicon_agent.jev.client import JevClient
 from linxicon_agent.jev.fit import map_path
 from linxicon_agent.kb.store import KnowledgeBase
+from linxicon_agent.local.scorer import LocalScorer
 from linxicon_agent.runner.spend import SpendGuard
 
-SETTINGS = {"generator", "lam", "tau", "calibration", "kb", "model", "reasoning_effort", "nudge", "lessons_writer",
-            "lessons_writer_effort"}
+SETTINGS = {"generator", "lam", "tau", "shortlist", "calibration", "kb", "model", "reasoning_effort", "nudge",
+            "lessons_writer", "lessons_writer_effort"}
 LESSONS_SETTINGS = ("lessons_writer", "lessons_writer_effort")  # trial-only: the Roster has no Lessons
 REASONING_EFFORTS = ("low", "medium", "high")
+GENERATORS = ("a", "b", "c", "J", "N", "P")
 PRACTICE_KB = ("practice-frozen", "practice-daily")  # start from Warm-up Checkpoint 25 (see run_train)
 PRACTICE_CHECKPOINT = 25
 
@@ -51,8 +55,13 @@ def check(settings: Mapping[str, Any]) -> None:
     """Raise ValueError on a setting that would otherwise be silently ignored, e.g. a misspelt `tau`."""
     if unknown := set(settings) - SETTINGS:
         raise ValueError(f"unknown Player settings: {', '.join(sorted(unknown))}")
-    if settings.get("generator") not in ("a", "b", "c", "J"):
-        raise ValueError(f"generator must be a, b, c or J, not {settings.get('generator')!r}")
+    if settings.get("generator") not in GENERATORS:
+        raise ValueError(f"generator must be a, b, c, J, N or P, not {settings.get('generator')!r}")
+    if "shortlist" in settings:
+        if settings["generator"] != "N":
+            raise ValueError("shortlist is for generator N")
+        if type(settings["shortlist"]) is not int or not 1 <= settings["shortlist"] <= 50:
+            raise ValueError(f"shortlist must be a whole number from 1 to 50, not {settings['shortlist']!r}")
     if "calibration" in settings:
         if settings["generator"] != "J":
             raise ValueError("calibration is for generator J")
@@ -81,10 +90,13 @@ def calibration_map(settings: Mapping[str, Any]) -> CalibrationMap:
 
 
 def manifest_fields(settings: Mapping[str, Any]) -> dict[str, Any]:
-    """The settings as the run manifest records them; (J) adds its calibration map's SHA-256."""
+    """The settings as the run manifest records them; (J) adds its calibration map's SHA-256, (N) and (P)
+    the local scorer's map."""
     fields = dict(settings)
     if settings["generator"] == "J":
         fields["calibration_sha256"] = calibration_map(settings).sha256
+    if settings["generator"] in ("N", "P"):
+        fields["local_map_sha256"] = LocalScorer.shared().map.sha256
     return fields
 
 
@@ -155,5 +167,7 @@ def agent(settings: Mapping[str, Any], *, model: str, guard: SpendGuard, tags: M
         if settings["generator"] == "J":
             jev = stack.enter_context(JevClient(transport=jev_transport, **hooks))
             calibration = calibration_map(settings)
+        local = LocalScorer.shared() if settings["generator"] in ("N", "P") else None
         yield Agent(llm, generator=settings["generator"], kb=kb, jev=jev, calibration=calibration,
-                    lam=settings.get("lam", LAMBDA), tau=settings.get("tau", TAU), nudge=settings.get("nudge"))
+                    lam=settings.get("lam", LAMBDA), tau=settings.get("tau", TAU), nudge=settings.get("nudge"),
+                    local=local, shortlist=settings.get("shortlist"))
