@@ -1,0 +1,4 @@
+# Local-scorer shortlist trial: N-off whose prompt also suggests the 20 common words with the highest local V
+# toward the two Sides (docs/local-scorer.md). Does the LLM add anything on top of the tool's suggestions?
+fork = "N-off"
+shortlist = 20

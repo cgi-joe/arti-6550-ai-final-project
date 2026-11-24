@@ -96,3 +96,36 @@ def test_generator_n_places_the_candidate_the_local_scorer_values_most(tmp_path,
 def test_generators_n_and_p_need_a_local_scorer():
     with pytest.raises(ValueError, match="local scorer"):
         Agent(object(), generator="N")
+
+
+def test_planner_suggests_the_words_with_the_highest_value_toward_both_sides(scorer):
+    planner = Planner(scorer)
+    assert planner.suggest(["qtop"], ["qbot"], ["qtop", "qbot"], 3) == ["qmid", "qalt", "qnear"]
+    assert planner.suggest(["qtop"], ["qbot"], ["qtop", "qbot", "qmid"], 1) == ["qalt"]
+
+
+def test_generator_n_with_a_shortlist_shows_its_suggestions_and_traces_them(tmp_path, scorer):
+    words = ["qnear", "qoff", "qmid", "alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf"]
+    model = RecordedModel({"candidates": [candidate(w, "qtop") for w in words]})
+    env = FakeEnvironment("qtop", "qbot", {("qmid", "qtop"): 0.71, ("qmid", "qbot"): 0.71})
+    path = tmp_path / "trace.jsonl"
+    with model.client() as llm, TraceWriter(path, player="N", game=Game("practice")) as trace:
+        play_game(env, Game("practice"), Agent(llm, generator="N", local=scorer, shortlist=2), trace)
+    state = json.loads(model.requests[0]["messages"][1]["content"].split("\n")[0])
+    assert state["suggestions"]["words"] == ["qmid", "qalt"]
+    turn = next(e for e in read_trace(path) if e["event"] == "turn")
+    assert turn["suggestions"] == ["qmid", "qalt"]
+
+
+def test_shortlist_is_for_generator_n_only(scorer):
+    with pytest.raises(ValueError, match="shortlist is for generator N"):
+        Agent(object(), generator="b", shortlist=5)
+
+
+def test_shortlist_setting_is_checked():
+    from linxicon_agent.runner import players
+    players.check({"generator": "N", "shortlist": 20})
+    for bad in ({"generator": "J", "shortlist": 20}, {"generator": "N", "shortlist": 0},
+                {"generator": "N", "shortlist": 2.5}):
+        with pytest.raises(ValueError, match="shortlist"):
+            players.check(bad)

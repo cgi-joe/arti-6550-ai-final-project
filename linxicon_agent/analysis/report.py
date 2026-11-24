@@ -33,7 +33,7 @@ from linxicon_agent.analysis.stats import (
 from linxicon_agent.runner.run_train import CHECKPOINTS
 
 LADDER = ["a", "b", "c-off", "J-off"]
-JOINED = ["N-off", "P"]  # joined the Roster after the freeze (docs/local-scorer.md): fewer Dailies
+JOINED = ["N-off", "N-list", "P"]  # joined the Roster after the freeze (docs/local-scorer.md): fewer Dailies
 FILTER_REASONS = ["on_board", "refused", "duplicate", "format", "kb_invalid"]
 GROUP_ORDER = ["daily", "practice-eval", "practice-train"]
 
@@ -168,9 +168,9 @@ def tables(games: list[GameRecord]) -> list[tuple[str, str, list[Row], str]]:
          paired_rows("daily", rungs + [(p, "human") for p in LADDER], daily),
          "A − B on the Dailies both played. Negative Placements: A used fewer."),
         ("1b. Joined Players: Daily", "1b-joined-daily", summary_rows("daily", daily, JOINED + ["J-off", "human"]),
-         "N-off and P joined the Roster on Nov 24, after the freeze, so they have fewer Dailies."),
+         "N-off, N-list and P joined the Roster on Nov 24, after the freeze, so they have fewer Dailies."),
         ("1b. Joined Players: Daily, paired", "1b-joined-daily-paired",
-         paired_rows("daily", [("N-off", "J-off"), ("P", "N-off")] + [(p, "human") for p in JOINED], daily),
+         paired_rows("daily", [("N-off", "J-off"), ("N-list", "N-off"), ("P", "N-list")] + [(p, "human") for p in JOINED], daily),
          "A − B on the Dailies both played."),
         ("1. Generator ladder: Practice-eval", "1-ladder-practice-eval",
          summary_rows("practice-eval", evals, LADDER), ""),

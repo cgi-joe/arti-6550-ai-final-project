@@ -12,7 +12,10 @@ from collections.abc import Iterable
 
 import numpy as np
 
+from linxicon_agent.agent.value import LAMBDA
 from linxicon_agent.local.scorer import LocalScorer, related_words
+
+SUGGEST_ZIPF = 3.0  # suggestions are common words only
 
 # (min p, min zipf) tried in order until a Chain is found: strict and common first.
 RELAXATIONS = ((0.9, 3.0), (0.6, 3.0), (0.9, 2.0), (0.6, 2.0))
@@ -93,3 +96,26 @@ class Planner:
             if chain := self.path(sources, goals, exclude, min_p=min_p, min_zipf=min_zipf):
                 return chain, min_p, min_zipf
         return None
+
+    def _side_p(self, side: list[str]) -> tuple[np.ndarray, np.ndarray]:
+        """For every graph word: (P, m) toward `side`, the chance of at least one Link and the best single p."""
+        p = self.scorer.p_of(self._vectors(side) @ self.matrix.T)
+        for row, word in zip(p, side):
+            for other, s in related_words(word).items():
+                if (j := self.local.get(other)) is not None:
+                    row[j] = max(row[j], self.scorer.p_of(s))
+        return 1 - np.prod(1 - p, axis=0), p.max(axis=0)
+
+    def suggest(self, start_side: list[str], target_side: list[str], exclude: Iterable[str], k: int,
+                lam: float = LAMBDA) -> list[str]:
+        """(N)'s shortlist: the `k` common graph words with the highest V toward the two Sides, the same V
+        (c), (J) and (N) rank Candidates by. Words that Link both Sides come first, then each Side's best."""
+        ps, ms = self._side_p(start_side)
+        pt, mt = self._side_p(target_side)
+        v = ps * pt + lam * (ps * mt + pt * ms)
+        v[self.zipf < SUGGEST_ZIPF] = -1
+        for word in exclude:
+            if (j := self.local.get(word)) is not None:
+                v[j] = -1
+        top = np.argsort(-v, kind="stable")[:k]
+        return [self.words[j] for j in top if v[j] >= 0]
