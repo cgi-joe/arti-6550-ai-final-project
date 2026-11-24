@@ -129,3 +129,22 @@ def test_shortlist_setting_is_checked():
                 {"generator": "N", "shortlist": 2.5}):
         with pytest.raises(ValueError, match="shortlist"):
             players.check(bad)
+
+
+def test_wordnet_lookups_are_safe_from_parallel_players():
+    # run-daily plays every Player at once; NLTK's WordNet reader is not thread-safe on its own.
+    from concurrent.futures import ThreadPoolExecutor
+
+    from linxicon_agent.local import scorer as local
+    words = [w for w in nltk_wordnet.words() if w.isalpha()][::97][:300]
+
+    def fresh():
+        for f in (local.synsets, local.relations, local.related_words):
+            f.cache_clear()
+        nltk_wordnet._data_file_map.clear()
+
+    fresh()
+    serial = [local.related_words(w) for w in words]
+    fresh()
+    with ThreadPoolExecutor(8) as pool:
+        assert list(pool.map(local.related_words, words)) == serial
