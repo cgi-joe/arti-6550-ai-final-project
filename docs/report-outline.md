@@ -33,6 +33,7 @@ This is a working outline for the ARTI 6550 project report: a LaTeX PDF on eLC, 
     - (b) proposes 10 and picks one.
     - (c) proposes 10 and self-reports P_S and P_T.
     - (J) proposes 10, and Jev scores them.
+  - **Joined Players** (from Daily #1016, spec §8; `docs/local-scorer.md`): (N) is (J)-off with Jev swapped for a local copy of the game's Pair Score (Numberbatch + WordNet). N-list is (N) with a 20-word shortlist from that scorer in its prompt. (P) is a Chain planner that makes no model calls, and it is reported only as a ceiling, because spec §11 puts search strategy out of scope.
   - **Value and threshold:** V = P_S·P_T + λ(P_S·m_T + P_T·m_S), with λ = 0.5. Below τ = 0.25 the turn regenerates once.
   - **Filtering:** Candidates that are on the Board, Refused, or malformed are dropped, with up to 10 batches per turn.
   - **Stopping:** won, out of Placement Budget, at the Board cap, or stopped by `CandidateExhausted`.
@@ -44,7 +45,7 @@ This is a working outline for the ARTI 6550 project report: a LaTeX PDF on eLC, 
   - Trial Agents and audits (spec §8)
   - the HTML harness: control panel, browser Play, the viewer and compare (S10–S12)
 - **Memory / KB:** the Pair-Score Knowledge Base, which works through prompt hints only: bridges, partners and hubs. It has four conditions: off, Daily-learned, Practice-frozen at Checkpoint 25, and Practice + Daily. Spec §6. Also Lessons (trial only; see §6.6 below).
-- **Capability improvement:** test-time scaling (k = 10 Candidates with a reranker), an external calibrated verifier (Jev), and memory (the KB). SFT, RL and prompt optimization are explicitly out of scope (spec §11). Say why.
+- **Capability improvement:** test-time scaling (k = 10 Candidates with a reranker), an external calibrated verifier (Jev), memory (the KB), and tool use (the local scorer as verifier in (N), and also as a word source in N-list). SFT, RL and prompt optimization are explicitly out of scope (spec §11). Say why.
 - **Design rationale:** why there is a ladder (a → b → c → J), why the KB only gives hints and never bypasses the generator, why the Roster is frozen, and why Daily evaluation is paired with the human.
 
 ## 5. Implementation and deliverables
@@ -113,9 +114,16 @@ These are Trial Agents, outside the Roster. Each is one run per arm unless noted
 | Generic-verb Nudge (PR #49, #54), 80 Games, $0.66 | Does a Stuck-turn tip to try everyday verbs help? | No. Haiku ignored it: 0 of 220 Candidates on nudged turns were everyday verbs. The differences are noise | `docs/generic-verb-probe.md`; #27 comment "Generic-verb Nudge" |
 | Oracle probe (offline, no spend) | Which words Link broadly? | Everyday verbs Link with about 8% of random words, against 0.7% for the agents' habitual words, and the agents never place them | #27 comment "KB findings", finding 3 |
 | Lessons (PR #53, #59), 285 Games, $3.16 | Does a book of self-written rules transfer to unseen pairs? | No arm beats both baselines. Haiku-written Lessons made (b) worse (+6.3 / +3.9 Placements, p = 0.024 / 0.18): its "near-synonyms Link" rules raise the Link rate but slow progress. A Sonnet writer was neutral and learned a false "stop once linked" rule from a summary without the Chain | `docs/lessons-trial.md` § Results; [#27 comment](https://github.com/cgi-joe/linxicon_agent/issues/27#issuecomment-7075684817) |
-| Calibration refit (this branch), 60 Games + offline replay, $0.76 | Does Jev's map refit on placed words (and τ matched) make (J) better? | No. Held-out ECE 0.136 → 0.015, and the replay changes 31% of picks: they Link more (0.60 → 0.88) but bridge less (0.027 → 0.007). In Games, Link rate 0.87 → 0.93, but Placements +0.2 (CI −3.0 to 3.4, p = 0.85) against two baselines | `docs/calibration-refit.md` |
+| Calibration refit (PR #61), 60 Games + offline replay, $0.76 | Does Jev's map refit on placed words (and τ matched) make (J) better? | No. Held-out ECE 0.136 → 0.015, and the replay changes 31% of picks: they Link more (0.60 → 0.88) but bridge less (0.027 → 0.007). In Games, Link rate 0.87 → 0.93, but Placements +0.2 (CI −3.0 to 3.4, p = 0.85) against two baselines | `docs/calibration-refit.md` |
+| Jev game question (PR #63), offline, $0.07 | Does asking Jev the game's real Link test, rather than "strongly related in meaning", separate Links better? | No. AUC 0.882 against 0.881 for the Roster question, asked the same way, on 3,274 placed-word pairs. The local scorer gets 0.983 on the same pairs | `docs/jev-game-question.md` |
+| Local scorer fidelity (PR #62), offline, no spend | Can the game's Pair Score be copied from its public sources? | Yes. 80% of 206,355 observed Pair Scores equal the Numberbatch 19.08 cosine to three decimals, and WordNet relations explain the fixed 1.0 / 0.6 / 0.4 scores. It predicts Links with accuracy 0.976 | `docs/local-scorer.md` § Fidelity check |
+| Local scorer (N) (PR #62), model-2x2, 2 runs, $0.14 | Does Haiku do better with the local scorer in place of Jev? | Yes, the first significant single intervention: 7.48 Placements against haiku-J's 13.05 (−5.6, CI −11.0 to −0.2, p = 0.037). That ties sonnet-b (8.30, p = 0.84) at a twelfth of Sonnet's cost. Unlinked Placements fall from 27 to 5 (run 1) | `docs/local-scorer.md` § Results |
+| Planner (P) (PR #62), model-2x2, no LLM, $0 | How far does a plain search over the local scorer get? | 20/20 won, mean 2.35 Placements (−10.7 against haiku-J, p < 0.001). A ceiling, not a rung | `docs/local-scorer.md` § Results |
+| Shortlist N-list (PR #64), model-2x2, 2 runs, $0.04 | Does the LLM add anything when the tool also suggests words? | It halves (N)'s Placements (3.43, −4.1, p = 0.003) and roughly ties (P) (+1.1, p = 0.13). 135 of 137 placed words came from the shortlist: the LLM passes the tool's answers through | `docs/local-scorer.md` § Shortlist trial |
 
-**Framing** (from the #27 comments): Jev is a cheap way to make a weak generator a little better, and a stronger generator does much more at several times the cost. Prompt-only interventions don't help Haiku: it ignores the Nudge, and its own Lessons hurt it.
+**Framing** (from the #27 comments): Jev is a cheap way to make a weak generator a little better, and a stronger generator does much more at several times the cost. Prompt-only interventions don't help Haiku: it ignores the Nudge, and its own Lessons hurt it. The local scorer changes the picture: once the agent has the game's own scoring sources, a cheap model beats Sonnet, and Linxicon becomes mostly a search problem. A better verifier helps (N), better word proposals help more (N-list), and the planner (P) shows the LLM adds nothing on top of the search.
+
+**Model-2x2 pair set, all Players** (20 pairs, mean Placements, lost = 48): local-P 2.35 · local-N-list 3.43 · local-N 7.48 · sonnet-b 8.30 · sonnet-J 9.61 · haiku-J 13.05 · haiku-b 14.65. A good figure for the report, alongside a few real winning Chains (e.g. pair 18, only → but → think → associate, from (P)).
 
 ### 6.7 Failure cases (artifact 7)
 
@@ -131,7 +139,8 @@ These are Trial Agents, outside the Roster. Each is one run per arm unless noted
   - The ladder points the expected way at every step, but no single step is significant at n = 20.
   - Jev is cheap and helps a weak generator a little.
   - The KB rarely matters on unseen pairs.
-  - Model strength dominates.
+  - Model strength dominates among the LLM-only Players.
+  - A local copy of the game's scorer beats both: (N) with Haiku ties Sonnet, and with suggestions (N-list) it nearly ties a planner that uses no LLM at all.
 - **Limitations:**
   - small n (20 pairs; a handful of Dailies)
   - one run per arm in most trials
@@ -139,14 +148,15 @@ These are Trial Agents, outside the Roster. Each is one run per arm unless noted
   - Haiku 5.5 doesn't accept `temperature` on OpenRouter
   - Practice pairs are easier than Dailies
   - Link order differs from the server's (#34): it affects only exact score ties and Boards with more than 50 Links, and never wins or Chain length
-  - Jev's calibration map was fit on a different distribution: the refit cuts ECE from 0.14 to 0.02
+  - Jev's calibration map was fit on a different distribution: the refit cuts ECE from 0.14 to 0.02, but it doesn't make (J) play better
+  - the local-scorer trials ran on the model-2x2 pair set only. The joined Players' Daily results start at #1016 and will be few
+  - the local scorer copies the game's own sources, so it answers a narrower question than Jev, which is a general-purpose classifier
   - the Lessons trial: one training run per arm, 25 training Games
 - **Not done (say so):**
   - a sign test on Placements; exact McNemar covers solves
   - SFT, RL and prompt optimization, which are out of scope (spec §11)
 - **Future work:**
-  - refit Jev's calibration on placed words, then re-run (J) to see whether V and τ behave differently
-  - put generic verbs into the Candidate list instead of prompting for them
+  - put generic verbs into the Candidate list instead of prompting for them (N-list's shortlist shows that the model uses words it is given)
   - Lessons with a writer that sees the Chain, and a longer training period
   - a temperature-capable model
   - larger Pair Sets
@@ -158,13 +168,15 @@ Cite these:
 - Claude Haiku 5.5 and Sonnet 5.5
 - OpenRouter
 - Jev (TypeSafe)
-- WordNet, if the fixed 0.4/0.6/1.0 Pair Scores are discussed
+- WordNet 3.0 (Miller 1995) and NLTK, for the fixed 0.4/0.6/1.0 Pair Scores and the local scorer
+- ConceptNet Numberbatch 19.08 (Speer, Chin and Havasi 2017)
+- wordfreq (Speer), for the zipf frequencies the planner and shortlist use
 - ExpeL, ACE and Dynamic Cheatsheet (agent-experience-memory research)
 - the Wilson (1927) and Newcombe (1998) intervals, McNemar's test, and Wilcoxon's signed-rank test
 - Playwright and matplotlib
 
 ## Checklist before writing
 
-- [ ] Regenerate all tables after the last Daily (`uv run report`); the Daily counts and CIs will change.
+- [ ] Regenerate all tables after the last Daily (`uv run report`); the Daily counts and CIs will change. Table 1b has the joined Players (N-off, N-list, P) from Daily #1016.
 - [ ] Choose 1–2 representative Traces for §5.
 - [ ] Copy the figures (PNG/SVG under `runs/report/`) into the LaTeX project.
