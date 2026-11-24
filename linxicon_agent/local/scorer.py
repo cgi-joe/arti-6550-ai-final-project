@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from functools import cache, lru_cache
 from pathlib import Path
+from threading import RLock
 
 import numpy as np
 
@@ -22,6 +23,10 @@ MODEL = "local/numberbatch-19.08+wordnet-3.0"
 
 # The game's fixed WordNet scores, by relation between some sense of each word.
 WORDNET_SCORES = {"same": 1.0, "hyper": 0.6, "hypo": 0.6, "deriv": 0.6, "other": 0.6, "sister": 0.4}
+
+# NLTK's WordNet reader shares open files, so two threads reading it at once fail; run-daily plays its
+# Players in parallel threads. Every WordNet read holds this lock (reentrant: `relations` calls `synsets`).
+_WORDNET_LOCK = RLock()
 
 
 def _wordnet():
@@ -36,12 +41,18 @@ def _wordnet():
 
 @lru_cache(maxsize=None)
 def synsets(word: str) -> frozenset:
-    return frozenset(_wordnet().synsets(word))
+    with _WORDNET_LOCK:
+        return frozenset(_wordnet().synsets(word))
 
 
 @lru_cache(maxsize=None)
 def relations(word: str) -> dict[str, frozenset]:
     """Synsets one relation away from any sense of `word`, by `WORDNET_SCORES` family."""
+    with _WORDNET_LOCK:
+        return _relations(word)
+
+
+def _relations(word: str) -> dict[str, frozenset]:
     found: dict[str, set] = {k: set() for k in WORDNET_SCORES if k != "same"}
     for s in synsets(word):
         up = s.hypernyms() + s.instance_hypernyms()
@@ -73,6 +84,11 @@ def wordnet_score(a: str, b: str) -> float:
 @lru_cache(maxsize=None)
 def related_words(word: str) -> dict[str, float]:
     """Single-word lemmas WordNet relates to `word`, each with its fixed score."""
+    with _WORDNET_LOCK:
+        return _related_words(word)
+
+
+def _related_words(word: str) -> dict[str, float]:
     out: dict[str, float] = {}
     families = [("same", synsets(word))] + list(relations(word).items())
     for family, found in families:
