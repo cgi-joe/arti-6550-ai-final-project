@@ -133,7 +133,7 @@ class TraceStore:
     def player_type(self, trace_id: str, events: list[dict[str, Any]]) -> str:
         start = next(e for e in events if e["event"] == "game_start")
         for event in events:
-            if event.get("generator") in ("a", "b", "c", "J"):
+            if event.get("generator") in ("a", "b", "c", "J", "N", "P"):
                 return event["generator"]
         # A new or interrupted agent may have no turn yet. Daily and relay
         # manifests sit beside the Trace; trial manifests sit one level above.
@@ -148,7 +148,7 @@ class TraceStore:
                 continue
             if not isinstance(manifest, dict) or manifest.get("player") != start["player"]:
                 continue
-            if manifest.get("generator") in ("a", "b", "c", "J"):
+            if manifest.get("generator") in ("a", "b", "c", "J", "N", "P"):
                 return manifest["generator"]
             if manifest.get("relay") is True:
                 return "human"

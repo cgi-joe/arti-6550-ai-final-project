@@ -1,0 +1,3 @@
+# Local-scorer trial: the Chain planner, no model calls (docs/local-scorer.md). A ceiling for what
+# the local Pair Score alone can do on the model-2x2 pair set.
+generator = "P"

@@ -1,0 +1,4 @@
+# Local-scorer trial: (J)-off with Jev swapped for the local Pair Score (Numberbatch + WordNet,
+# docs/local-scorer.md), on the model-2x2 pair set against haiku-J and sonnet-J.
+fork = "J-off"
+generator = "N"

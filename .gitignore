@@ -6,3 +6,7 @@ __pycache__/
 .venv/
 .pytest_cache/
 runs/
+
+# Local scorer build output (build-local-scorer); map.json is tracked
+data/local/vectors.npy
+data/local/vocab.tsv
