@@ -3,7 +3,8 @@
 A Player's settings are a TOML table: `generator` (a, b, c, J, or the trial-only
 N and P, which use the local scorer, docs/local-scorer.md), optional `shortlist`
 (for N: how many local-scorer words its prompt suggests each turn), optional
-`lam` and `tau` (V's λ and τ, for (c), (J) and (N)), optional `model` (an OpenRouter
+`lam` and `tau` (V's λ and τ, for (c), (J) and (N)), optional `calibration` (for (J): the path
+of a calibration map in place of the shipped one, e.g. `refit-calibration`'s), optional `model` (an OpenRouter
 model id in place of the config's) and `reasoning_effort` (low, medium or high;
 without it reasoning is off), an optional `nudge` (a tip its prompt shows on
 Stuck turns, see `prompts.NUDGES`), optional `lessons_writer` and
@@ -29,14 +30,15 @@ from linxicon_agent.agent.openrouter import OpenRouterClient
 from linxicon_agent.agent.prompts import NUDGES
 from linxicon_agent.agent.value import LAMBDA, TAU
 from linxicon_agent.jev.calibration import CalibrationMap
+from linxicon_agent.jev.client import MODEL as JEV_MODEL
 from linxicon_agent.jev.client import JevClient
 from linxicon_agent.jev.fit import map_path
 from linxicon_agent.kb.store import KnowledgeBase
 from linxicon_agent.local.scorer import LocalScorer
 from linxicon_agent.runner.spend import SpendGuard
 
-SETTINGS = {"generator", "lam", "tau", "shortlist", "kb", "model", "reasoning_effort", "nudge", "lessons_writer",
-            "lessons_writer_effort"}
+SETTINGS = {"generator", "lam", "tau", "shortlist", "calibration", "kb", "model", "reasoning_effort", "nudge",
+            "lessons_writer", "lessons_writer_effort"}
 LESSONS_SETTINGS = ("lessons_writer", "lessons_writer_effort")  # trial-only: the Roster has no Lessons
 REASONING_EFFORTS = ("low", "medium", "high")
 GENERATORS = ("a", "b", "c", "J", "N", "P")
@@ -60,6 +62,14 @@ def check(settings: Mapping[str, Any]) -> None:
             raise ValueError("shortlist is for generator N")
         if type(settings["shortlist"]) is not int or not 1 <= settings["shortlist"] <= 50:
             raise ValueError(f"shortlist must be a whole number from 1 to 50, not {settings['shortlist']!r}")
+    if "calibration" in settings:
+        if settings["generator"] != "J":
+            raise ValueError("calibration is for generator J")
+        path = settings["calibration"]
+        if not (isinstance(path, str) and Path(path).is_file()):
+            raise ValueError(f"calibration must be the path of a calibration map, not {path!r}")
+        if (model := CalibrationMap.load(Path(path)).model) != JEV_MODEL:
+            raise ValueError(f"calibration map {path} is for {model}, not {JEV_MODEL}")
     if "model" in settings and not (isinstance(settings["model"], str) and settings["model"]):
         raise ValueError(f"model must be an OpenRouter model id, not {settings['model']!r}")
     if "reasoning_effort" in settings and settings["reasoning_effort"] not in REASONING_EFFORTS:
@@ -74,12 +84,17 @@ def check(settings: Mapping[str, Any]) -> None:
         raise ValueError(f"nudge must be {', '.join(sorted(NUDGES))}, not {settings['nudge']!r}")
 
 
+def calibration_map(settings: Mapping[str, Any]) -> CalibrationMap:
+    """(J)'s calibration map: the Player's `calibration` if it names one, else the shipped map."""
+    return CalibrationMap.load(Path(settings["calibration"]) if "calibration" in settings else map_path())
+
+
 def manifest_fields(settings: Mapping[str, Any]) -> dict[str, Any]:
     """The settings as the run manifest records them; (J) adds its calibration map's SHA-256, (N) and (P)
     the local scorer's map."""
     fields = dict(settings)
     if settings["generator"] == "J":
-        fields["calibration_sha256"] = CalibrationMap.load(map_path()).sha256
+        fields["calibration_sha256"] = calibration_map(settings).sha256
     if settings["generator"] in ("N", "P"):
         fields["local_map_sha256"] = LocalScorer.shared().map.sha256
     return fields
@@ -151,7 +166,7 @@ def agent(settings: Mapping[str, Any], *, model: str, guard: SpendGuard, tags: M
         jev = calibration = None
         if settings["generator"] == "J":
             jev = stack.enter_context(JevClient(transport=jev_transport, **hooks))
-            calibration = CalibrationMap.load(map_path())
+            calibration = calibration_map(settings)
         local = LocalScorer.shared() if settings["generator"] in ("N", "P") else None
         yield Agent(llm, generator=settings["generator"], kb=kb, jev=jev, calibration=calibration,
                     lam=settings.get("lam", LAMBDA), tau=settings.get("tau", TAU), nudge=settings.get("nudge"),

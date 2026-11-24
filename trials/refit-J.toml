@@ -1,0 +1,6 @@
+# Calibration refit trial: the Roster's J-off with Jev's map refit on placed words (refit-calibration),
+# and tau matched so as many first batches clear it as clear 0.25 with the shipped map.
+# Played on the lessons pair set, against lessons-J-off's two baseline runs.
+fork = "J-off"
+calibration = "data/calibration/typesafe_jev-1.14-20261014.placed.json"
+tau = 0.0736
