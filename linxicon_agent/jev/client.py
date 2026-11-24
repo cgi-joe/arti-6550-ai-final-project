@@ -15,19 +15,42 @@ import httpx
 
 MODEL = "typesafe/jev-1.14-20261014"
 
-# The `turn_batched` question from prototype/jev-scoring (issue #7); `{i}` is the Candidate index.
-INSTRUCTIONS = (
-    "Is `candidates[{i}]` strongly related in meaning to `board_word`? Count any sense of either word. "
-    "Strongly related means one of: synonyms or near-synonyms; one is a kind of the other (dog/animal); "
-    "one is a part or member of the other (wheel/car); they belong to the same specific topic "
-    "(violin/orchestra); or they are a strong, common association that most people would name "
-    "(salt/pepper, rain/umbrella)."
-)
-CRITERIA = {
-    "true": "A clear, direct relation of one of those kinds exists for some sense of each word.",
-    "false": "The words are unrelated, or only loosely or indirectly connected (needs an intermediate idea, "
-             "shares only a very broad domain, or merely can appear in the same sentence).",
+# Questions by name. `strong` is the `turn_batched` question from prototype/jev-scoring (issue #7), the
+# Roster's; `game` (trial-only) describes the game's own test (docs/jev-game-question.md): Numberbatch
+# similarity or a WordNet relation, which counts sister terms, word forms and looser associations.
+# `{i}` is the Candidate index.
+QUESTIONS = {
+    "strong": {
+        "instructions": (
+            "Is `candidates[{i}]` strongly related in meaning to `board_word`? Count any sense of either word. "
+            "Strongly related means one of: synonyms or near-synonyms; one is a kind of the other (dog/animal); "
+            "one is a part or member of the other (wheel/car); they belong to the same specific topic "
+            "(violin/orchestra); or they are a strong, common association that most people would name "
+            "(salt/pepper, rain/umbrella)."
+        ),
+        "criteria": {
+            "true": "A clear, direct relation of one of those kinds exists for some sense of each word.",
+            "false": "The words are unrelated, or only loosely or indirectly connected (needs an intermediate "
+                     "idea, shares only a very broad domain, or merely can appear in the same sentence).",
+        },
+    },
+    "game": {
+        "instructions": (
+            "Are `candidates[{i}]` and `board_word` related closely enough to link in a word-association game? "
+            "Count any sense of either word, including rare ones. They link when, for some sense of each, they "
+            "are synonyms or near-synonyms; one is a kind of the other (dog/animal); both are kinds of the same "
+            "thing (dog/cat, violin/cello); one is a part, member or material of the other (wheel/car); one is a "
+            "form of the other (decide/decision, quick/quickly) or its opposite (hot/cold); or they are clearly "
+            "associated, as words that often share a context are (doctor/hospital, rain/umbrella, bread/butter)."
+        ),
+        "criteria": {
+            "true": "At least one of those relations holds for some sense of each word, even an uncommon sense.",
+            "false": "None of those relations holds: the words share only a very broad domain, or connecting them "
+                     "needs an intermediate idea.",
+        },
+    },
 }
+QUESTION = "strong"
 
 
 class JevError(RuntimeError):
@@ -40,13 +63,15 @@ class JevClient:
     """Sends no sampling parameters: the Decisions API has none. No automatic retries."""
 
     def __init__(self, *, api_key: str | None = None, model: str = MODEL,
-                 transport: httpx.BaseTransport | None = None,
+                 transport: httpx.BaseTransport | None = None, question: str = QUESTION,
                  before_call: Callable[[], None] | None = None,
                  on_usage: Callable[[dict[str, Any]], None] | None = None) -> None:
         key = api_key if api_key is not None else os.environ.get("OPENROUTER_API_KEY")
         if not key:
             raise ValueError("OPENROUTER_API_KEY is required")
-        self.model = model
+        if question not in QUESTIONS:
+            raise ValueError(f"Unknown Jev question {question!r}")
+        self.model, self.question = model, question
         self.before_call, self.on_usage = before_call, on_usage
         self.http = httpx.Client(base_url="https://openrouter.ai/api/", timeout=60,
                                  headers={"Authorization": f"Bearer {key}"}, transport=transport)
@@ -65,10 +90,12 @@ class JevClient:
         if self.before_call:
             self.before_call()
         started = perf_counter()
+        q = QUESTIONS[self.question]
         payload = {
             "model": self.model,
             "state": {"board_word": board_word, "candidates": list(candidates)},
-            "questions": {f"c{i}": {"type": "noul", "instructions": INSTRUCTIONS.format(i=i), "criteria": CRITERIA}
+            "questions": {f"c{i}": {"type": "noul", "criteria": q["criteria"],
+                                    "instructions": q["instructions"].format(i=i)}
                           for i in range(len(candidates))},
         }
         try:
