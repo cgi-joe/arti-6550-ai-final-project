@@ -1,6 +1,6 @@
 # Jev game question: does wording Jev's question like the game's test help?
 
-**Question.** Jev's Roster question (`strong`, issue #7) asks whether two words are "strongly related in meaning". The game's real test is looser: a Numberbatch similarity ≥ 0.3995, or any WordNet relation, including sister terms (dog/cat), word forms (decide/decision) and antonyms (`docs/local-scorer.md` on branch `trial/numberbatch-fidelity`). Would a question that describes the game's test tell Links from non-Links better?
+**Question.** Jev's Roster question (`strong`, issue #7) asks whether two words are "strongly related in meaning". The game's real test is looser: a Numberbatch similarity ≥ 0.3995, or any WordNet relation, including sister terms (dog/cat), word forms (decide/decision) and antonyms (`docs/local-scorer.md`). Would a question that describes the game's test tell Links from non-Links better?
 
 **Answer: no.** Asked the same way, the two questions are tied (AUC 0.881 for `strong`, 0.882 for `game`). The local scorer reaches 0.983 on the same pairs. No live trial was run.
 
