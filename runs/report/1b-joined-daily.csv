@@ -1,0 +1,6 @@
+group,player,games,won,budget_lost,game_cap_lost,stopped,solve_rate,solve_low,solve_high,placements_solved,placements_all,placements_median,chain
+daily,N-off,11,11,0,0,0,1.0,0.741167,1.0,15.0,15.0,10,6.454545
+daily,N-list,11,11,0,0,0,1.0,0.741167,1.0,3.181818,3.181818,3,4.363636
+daily,P,11,11,0,0,0,1.0,0.741167,1.0,3.363636,3.363636,2,4.363636
+daily,J-off,15,13,1,1,0,0.866667,0.62118,0.962639,11.461538,16.333333,9,6.769231
+daily,human,16,16,0,0,0,1.0,0.806392,1.0,11.3125,11.3125,8.5,6.5

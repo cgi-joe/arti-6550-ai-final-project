@@ -1,0 +1,4 @@
+group,a,b,units,solve_diff,solve_low,solve_high,only_a,only_b,mcnemar_p,placements_diff,placements_low,placements_high,fewer,more,tied,wilcoxon_p
+practice-eval,b,a,20,0.05,-0.185464,0.281798,3,2,1.0,-3.7,-10.650239,3.250239,11,7,2,0.435844
+practice-eval,c-off,b,20,0.1,-0.076535,0.301034,2,0,0.5,-3.3,-9.270575,2.670575,12,6,2,0.125984
+practice-eval,J-off,c-off,20,-0.05,-0.236131,0.116289,0,1,1.0,-2.8,-9.370824,3.770824,8,11,1,0.866966

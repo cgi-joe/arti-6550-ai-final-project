@@ -1,0 +1,5 @@
+group,player,games,won,budget_lost,game_cap_lost,stopped,solve_rate,solve_low,solve_high,placements_solved,placements_all,placements_median,chain
+practice-eval,a,20,17,2,1,0,0.85,0.639581,0.947631,17.705882,22.25,21.0,6.705882
+practice-eval,b,20,18,0,2,0,0.9,0.698966,0.972134,15.277778,18.55,13.5,5.444444
+practice-eval,c-off,20,20,0,0,0,1.0,0.838875,1.0,15.25,15.25,11.5,6.65
+practice-eval,J-off,20,19,1,0,0,0.95,0.763869,0.991119,10.578947,12.45,9.5,5.578947

@@ -1,0 +1,7 @@
+group,a,b,units,solve_diff,solve_low,solve_high,only_a,only_b,mcnemar_p,placements_diff,placements_low,placements_high,fewer,more,tied,wilcoxon_p
+daily,c-daily,c-off,15,0.0,-0.222574,0.222574,1,1,1.0,3.133333,-5.692155,11.958822,3,10,2,0.183838
+daily,c-practice,c-off,15,0.0,-0.222574,0.222574,1,1,1.0,4.066667,0.450595,7.682739,2,9,4,0.03125
+daily,c-practice-daily,c-off,15,0.066667,-0.11368,0.278643,1,0,1.0,8.133333,-0.624884,16.89155,3,11,1,0.025635
+daily,J-daily,J-off,15,0.0,-0.149514,0.149514,0,0,1.0,-0.666667,-4.052483,2.719149,6,7,2,0.906738
+daily,J-practice,J-off,15,0.0,-0.222574,0.222574,1,1,1.0,2.066667,-5.542153,9.675486,4,9,2,0.296875
+daily,J-practice-daily,J-off,15,0.0,-0.222574,0.222574,1,1,1.0,0.6,-7.613369,8.813369,8,4,3,0.634766

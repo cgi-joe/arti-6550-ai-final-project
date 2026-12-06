@@ -1,0 +1,7 @@
+player,group,unit,pair,outcome,placements,board,trace
+J-off,daily,1012,fortune → print,game-cap-lost,48,daily-1012-J-off,daily/1012/J-off/trace.jsonl
+J-daily,daily,1012,fortune → print,budget-lost,48,daily-1012-J-daily,daily/1012/J-daily/trace.jsonl
+c-practice,daily,1012,fortune → print,game-cap-lost,48,daily-1012-c-practice,daily/1012/c-practice/trace.jsonl
+a,daily,1012,fortune → print,budget-lost,48,daily-1012-a,daily/1012/a/trace.jsonl
+J-practice-daily,daily,1015,coast → due,game-cap-lost,48,daily-1015-J-practice-daily,daily/1015/J-practice-daily/trace.jsonl
+b,daily,1013,glad → figure,budget-lost,48,daily-1013-b,daily/1013/b/trace.jsonl

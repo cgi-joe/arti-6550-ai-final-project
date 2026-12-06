@@ -1,0 +1,7 @@
+player,pair,reps,won,placements,mean,sd
+pilot-a,disability/memory,5,5,"7, 7, 4, 6, 10",6.8,2.167948
+pilot-a,desperate/technique,5,2,"48, 48, 36, 42, 48",44.4,5.366563
+pilot-a,concept/low,5,4,"29, 48, 12, 17, 15",24.2,14.788509
+pilot-b,disability/memory,5,5,"4, 3, 4, 3, 4",3.6,0.547723
+pilot-b,desperate/technique,5,4,"33, 20, 23, 37, 48",32.2,11.256109
+pilot-b,concept/low,5,4,"48, 39, 15, 14, 20",27.2,15.385058
